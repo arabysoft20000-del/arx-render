@@ -1,0 +1,215 @@
+name: render-cafe-10s
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TOTAL_FRAMES: 300
+  CHUNKS: 20
+  FPS: 30
+
+jobs:
+  render:
+    name: chunk-${{ matrix.chunk }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - name: Job start time
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      - name: Restore cache (Godot + assets + import)
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache-arx
+            project/.godot
+            project/assets
+          key: arx-v1-${{ hashFiles('ci/assets.txt', 'project/project.godot') }}
+          restore-keys: |
+            arx-v1-
+
+      - name: System deps (only if missing)
+        run: |
+          missing=""
+          command -v xvfb-run >/dev/null || missing="$missing xvfb"
+          command -v ffmpeg >/dev/null || missing="$missing ffmpeg"
+          command -v unzip >/dev/null || missing="$missing unzip"
+          ldconfig -p | grep -q libGL.so.1 || missing="$missing libgl1-mesa-dri"
+          if [ -n "$missing" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq $missing libxcursor1 libxinerama1 libxrandr2 libxi6
+          fi
+          echo "deps ok (installed:$missing)"
+
+      - name: Fetch Godot + CC0 assets + sprites
+        run: |
+          T0=$(date +%s)
+          bash ci/fetch-assets.sh
+          echo "FETCH_S=$(( $(date +%s) - T0 ))" >> "$GITHUB_ENV"
+
+      - name: Import project (skipped when cache warm)
+        run: |
+          T0=$(date +%s)
+          if [ -d project/.godot/imported ] && [ -n "$(ls -A project/.godot/imported 2>/dev/null)" ]; then
+            echo "Import cache present, skipping import"
+          else
+            .cache-arx/godot/Godot_v4.5.1-stable_linux.x86_64 --headless --import --path project
+          fi
+          echo "IMPORT_S=$(( $(date +%s) - T0 ))" >> "$GITHUB_ENV"
+
+      - name: Render chunk frames
+        env:
+          CHUNK: ${{ matrix.chunk }}
+        run: |
+          PER=$(( TOTAL_FRAMES / CHUNKS ))
+          FROM=$(( CHUNK * PER ))
+          TO=$(( FROM + PER ))
+          echo "Chunk $CHUNK frames $FROM..$TO"
+          mkdir -p frames
+          T0=$(date +%s)
+          xvfb-run -a .cache-arx/godot/Godot_v4.5.1-stable_linux.x86_64 \
+            --path project --resolution 720x1280 \
+            --write-movie "$PWD/frames/frame.png" --fixed-fps $FPS \
+            -- --from-frame=$FROM --to-frame=$TO
+          echo "RENDER_S=$(( $(date +%s) - T0 ))" >> "$GITHUB_ENV"
+          COUNT=$(ls frames/frame*.png | wc -l)
+          echo "Frames written: $COUNT (expected $PER)"
+          [ "$COUNT" -eq "$PER" ]
+
+      - name: Encode segment + timing
+        env:
+          CHUNK: ${{ matrix.chunk }}
+        run: |
+          PER=$(( TOTAL_FRAMES / CHUNKS ))
+          FROM=$(( CHUNK * PER ))
+          T0=$(date +%s)
+          ffmpeg -y -v error -framerate $FPS -i frames/frame%08d.png \
+            -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -r $FPS segment.mp4
+          ENCODE_S=$(( $(date +%s) - T0 ))
+          cat > timing.json <<EOF
+          {"chunk": $CHUNK, "from_frame": $FROM, "to_frame": $(( FROM + PER )),
+           "job_start_epoch": $JOB_START, "job_end_epoch": $(date +%s),
+           "fetch_s": ${FETCH_S:-0}, "import_s": ${IMPORT_S:-0},
+           "render_s": ${RENDER_S:-0}, "encode_s": $ENCODE_S}
+          EOF
+          cat timing.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: segment-${{ matrix.chunk }}
+          path: |
+            segment.mp4
+            timing.json
+          retention-days: 7
+
+  merge:
+    name: merge + results
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: segment-*
+          path: segments
+
+      - name: Concat segments, verify, contact sheet, summary
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          mkdir -p results
+          : > list.txt
+          for i in $(seq 0 $((CHUNKS-1))); do
+            echo "file '$PWD/segments/segment-$i/segment.mp4'" >> list.txt
+          done
+          ffmpeg -y -v error -f concat -safe 0 -i list.txt -c copy results/cafe-10s-final.mp4
+          ffprobe -v error -select_streams v:0 -count_frames \
+            -show_entries stream=width,height,r_frame_rate,nb_read_frames,duration \
+            -of json results/cafe-10s-final.mp4 > results/ffprobe.json
+          cat results/ffprobe.json
+          ffmpeg -y -v error -i results/cafe-10s-final.mp4 \
+            -vf "select='eq(n\,21)+eq(n\,66)+eq(n\,114)+eq(n\,156)+eq(n\,198)+eq(n\,240)+eq(n\,282)',scale=240:427,tile=4x2:margin=4:padding=4" \
+            -frames:v 1 -q:v 3 results/contact-sheet.jpg
+          ffmpeg -y -v error -i results/cafe-10s-final.mp4 \
+            -vf "select='eq(n\,114)'" -frames:v 1 -q:v 3 results/frame-114.jpg
+          python3 - <<'PY'
+          import json, glob, os, time
+          timings = [json.load(open(f)) for f in sorted(glob.glob('segments/segment-*/timing.json'),
+                     key=lambda p: int(p.split('-')[-1].split('/')[0]))]
+          start = min(t['job_start_epoch'] for t in timings)
+          end = int(time.time())
+          summary = {
+              'run_id': os.environ.get('GITHUB_RUN_ID'),
+              'sha': os.environ.get('GITHUB_SHA'),
+              'total_frames': 300, 'chunks': len(timings), 'fps': 30,
+              'resolution': '720x1280',
+              'earliest_chunk_start_epoch': start,
+              'merge_end_epoch': end,
+              'wall_clock_s_from_first_chunk_start': end - start,
+              'local_baseline_s': 501,
+              'per_chunk': timings,
+          }
+          json.dump(summary, open('results/summary.json', 'w'), indent=2)
+          print(json.dumps({k: v for k, v in summary.items() if k != 'per_chunk'}, indent=2))
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cafe-10s-final
+          path: results/
+          retention-days: 30
+
+      - name: Commit results to render-results branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp results/contact-sheet.jpg results/frame-114.jpg results/summary.json results/ffprobe.json /tmp/
+          git checkout --orphan render-results
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          mkdir -p results
+          cp /tmp/contact-sheet.jpg /tmp/frame-114.jpg /tmp/summary.json /tmp/ffprobe.json results/
+          git add results/contact-sheet.jpg results/frame-114.jpg results/summary.json results/ffprobe.json
+          git commit -m "render results run ${{ github.run_id }} (${{ github.sha }})"
+          git push -f origin render-results
+
+  report-failure:
+    name: report failure
+    needs: render
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Commit failure note to render-results branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/results
+          cat > /tmp/results/summary.json <<EOF
+          {"status": "failed", "run_id": "${{ github.run_id }}", "sha": "${{ github.sha }}",
+           "note": "one or more render chunks failed; see Actions tab for logs",
+           "epoch": $(date +%s)}
+          EOF
+          git checkout --orphan render-results
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          mkdir -p results
+          cp /tmp/results/summary.json results/
+          git add results/summary.json
+          git commit -m "render FAILED run ${{ github.run_id }}"
+          git push -f origin render-results
