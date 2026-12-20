@@ -337,8 +337,8 @@ func tent(parent: Node3D, pos: Vector3, w: float, d: float, h: float, rot_y: flo
 	g.position = pos
 	g.rotation_degrees.y = rot_y
 	parent.add_child(g)
-	var roof_h := h * 0.72
-	var wall_h := 0.52
+	var roof_h := h * 0.46
+	var wall_h := 0.92
 	var slope := sqrt(pow(w * 0.5, 2.0) + roof_h * roof_h)
 	var ang := rad_to_deg(atan2(roof_h, w * 0.5))
 	var fm: Material = tex_mat(fabric, Vector2(1.6, 1.2))
@@ -366,10 +366,10 @@ func tent(parent: Node3D, pos: Vector3, w: float, d: float, h: float, rot_y: flo
 	cyl(g, Vector3(w * 0.24, 0.62, -d * 0.5 - 0.05), 0.07, 0.72, fm, Vector3(0, 0, 8), 8)
 	# porch awnings + poles on both gable ends: reads as a tent, not a pyramid
 	for gz2 in [-1.0, 1.0]:
-		box(g, Vector3(0, 1.04, gz2 * (d * 0.5 + 0.42)), Vector3(w * 0.74, 0.045, 0.95), fm, Vector3(gz2 * 17.0, 0, 0))
-		box(g, Vector3(0, 0.91, gz2 * (d * 0.5 + 0.86)), Vector3(w * 0.74, 0.20, 0.03), fm)
+		box(g, Vector3(0, 1.20, gz2 * (d * 0.5 + 0.42)), Vector3(w * 0.74, 0.045, 0.95), fm, Vector3(gz2 * 17.0, 0, 0))
+		box(g, Vector3(0, 1.07, gz2 * (d * 0.5 + 0.86)), Vector3(w * 0.74, 0.20, 0.03), fm)
 		for sx2 in [-1.0, 1.0]:
-			beam(g, Vector3(sx2 * w * 0.34, 0, gz2 * (d * 0.5 + 0.82)), Vector3(sx2 * w * 0.34, 0.94, gz2 * (d * 0.5 + 0.82)), 0.035, MAT["pole"], 7)
+			beam(g, Vector3(sx2 * w * 0.34, 0, gz2 * (d * 0.5 + 0.82)), Vector3(sx2 * w * 0.34, 1.10, gz2 * (d * 0.5 + 0.82)), 0.035, MAT["pole"], 7)
 	beam(g, Vector3(0, wall_h + roof_h + 0.07, -d * 0.58), Vector3(0, wall_h + roof_h + 0.07, d * 0.58), 0.035, MAT["pole"], 7)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
@@ -582,12 +582,12 @@ func _ready() -> void:
 	MAT["sand"] = pbr("aerial_sand", Vector2(0.5, 0.5), Color(0.76, 0.67, 0.57), true)
 	MAT["sand"].normal_scale = 0.5
 	MAT["sand"].vertex_color_use_as_albedo = true
-	MAT["rock"] = pbr("rock_face_03", Vector2(1.5, 1.5), Color(0.87, 0.73, 0.61), true)
-	MAT["rock_dark"] = pbr("rock_face_03", Vector2(1.5, 1.5), Color(0.75, 0.63, 0.54), true)
-	MAT["rock_red"] = pbr("rock_face_03", Vector2(1.5, 1.5), Color(0.85, 0.63, 0.51), true)
-	MAT["rock"].normal_scale = 0.72
-	MAT["rock_dark"].normal_scale = 0.68
-	MAT["rock_red"].normal_scale = 0.62
+	MAT["rock"] = pbr("rock_face_03", Vector2(1.5, 1.5), Color(1.12, 0.98, 0.84), true)
+	MAT["rock_dark"] = pbr("rock_face_03", Vector2(1.5, 1.5), Color(1.02, 0.90, 0.78), true)
+	MAT["rock_red"] = pbr("rock_face_03", Vector2(1.5, 1.5), Color(1.10, 0.86, 0.70), true)
+	MAT["rock"].normal_scale = 0.52
+	MAT["rock_dark"].normal_scale = 0.48
+	MAT["rock_red"].normal_scale = 0.45
 	MAT["sandstone"] = pbr("sandstone_blocks_08", Vector2(3, 1.4), Color(1.0, 0.9, 0.74))
 	MAT["planks"] = pbr("weathered_brown_planks", Vector2(1.2, 1.2), Color(0.95, 0.8, 0.62))
 	MAT["canvas"] = std(Color(0.88, 0.78, 0.62), 0.96)
@@ -612,29 +612,29 @@ func _ready() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sky_m := ProceduralSkyMaterial.new()
-	sky_m.sky_top_color = Color(0.07, 0.25, 0.58)
-	sky_m.sky_horizon_color = Color(0.96, 0.42, 0.18)
+	sky_m.sky_top_color = Color(0.10, 0.34, 0.68)
+	sky_m.sky_horizon_color = Color(0.94, 0.68, 0.46)
 	sky_m.ground_bottom_color = Color(0.35, 0.24, 0.16)
-	sky_m.ground_horizon_color = Color(0.88, 0.52, 0.30)
+	sky_m.ground_horizon_color = Color(0.78, 0.44, 0.26)
 	sky_m.sun_angle_max = 12.0
-	sky_m.sun_curve = 0.15
-	sky_m.sky_curve = 0.08
+	sky_m.sun_curve = 0.12
+	sky_m.sky_curve = 0.35
 	sky_m.sky_energy_multiplier = 1.05
 	sky_mat = sky_m
 	sky.sky_material = sky_m
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
-	env.background_energy_multiplier = 0.82
+	env.background_energy_multiplier = 0.92
 	env_ref = env
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.58, 0.62, 0.78)
-	env.ambient_light_energy = 0.50
+	env.ambient_light_energy = 0.72
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.92
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.92, 0.62, 0.40)
-	env.fog_density = 0.0011
+	env.fog_light_color = Color(0.82, 0.62, 0.46)
+	env.fog_density = 0.0009
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.18
 	env.adjustment_contrast = 1.08
@@ -645,15 +645,22 @@ func _ready() -> void:
 	sun.light_color = Color(1.0, 0.70, 0.42)
 	sun.light_energy = 1.66
 	sun.shadow_enabled = true
+	sun.shadow_opacity = 0.80
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 48.0
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-42, 125, 0)
 	fill.light_color = Color(0.60, 0.70, 0.92)
-	fill.light_energy = 0.45
+	fill.light_energy = 0.65
 	fill.shadow_enabled = false
 	add_child(fill)
+	var bounce := DirectionalLight3D.new()
+	bounce.rotation_degrees = Vector3(-18, 168, 0)
+	bounce.light_color = Color(1.0, 0.82, 0.62)
+	bounce.light_energy = 0.42
+	bounce.shadow_enabled = false
+	add_child(bounce)
 	flash_light = OmniLight3D.new()
 	flash_light.position = Vector3(1.8, 2.6, 2.6)
 	flash_light.light_color = Color(1.0, 0.25, 0.15)
@@ -1214,7 +1221,7 @@ const CAM_KEYS := [
 	[10.4, Vector3(-17.8, 1.80, 7.0), Vector3(-15.2, 1.12, -0.3), 52.0],
 	[11.4, Vector3(-15.6, 1.90, 7.4), Vector3(-14.3, 1.15, -1.2), 52.0],
 	[12.5, Vector3(-20.2, 3.00, 8.2), Vector3(-16.4, 1.35, -3.8), 56.0],
-	[13.1, Vector3(-16.8, 2.35, 7.8), Vector3(-13.8, 1.25, -1.6), 52.0],
+	[13.1, Vector3(-15.9, 2.05, 6.7), Vector3(-13.4, 1.20, -1.1), 48.0],
 	[13.8, Vector3(-9.8, 2.00, 8.6), Vector3(-3.4, 1.12, -0.2), 54.0],
 	[14.6, Vector3(-5.6, 1.80, 7.4), Vector3(-2.2, 1.15, 0.35), 52.0],
 	[15.5, Vector3(-3.6, 1.65, 6.6), Vector3(-1.5, 1.18, 0.35), 48.0],
@@ -1244,13 +1251,13 @@ const CAM_KEYS := [
 	[35.0, Vector3(38.3, 1.55, 5.7), Vector3(36.8, 1.12, 0.2), 45.0],
 	[35.8, Vector3(38.9, 1.30, 5.0), Vector3(36.6, 0.55, 0.8), 42.0],
 	[36.6, Vector3(40.8, 2.10, 7.8), Vector3(38.6, 1.05, -0.6), 52.0],
-	[37.8, Vector3(44.2, 2.90, 5.2), Vector3(47.0, 2.75, -6.0), 52.0],
-	[38.9, Vector3(45.4, 2.80, 1.6), Vector3(47.0, 2.85, -6.0), 47.0],
-	[40.2, Vector3(44.6, 3.10, 5.8), Vector3(46.9, 2.65, -6.0), 54.0],
-	[41.5, Vector3(45.6, 3.00, 3.8), Vector3(47.0, 2.85, -6.0), 47.0],
+	[37.8, Vector3(45.4, 2.95, 2.2), Vector3(47.0, 2.80, -6.0), 50.0],
+	[38.9, Vector3(45.7, 2.85, 0.4), Vector3(47.0, 2.88, -6.0), 46.0],
+	[40.2, Vector3(45.6, 3.05, 3.0), Vector3(46.95, 2.75, -6.0), 50.0],
+	[41.5, Vector3(45.9, 3.00, 2.4), Vector3(47.0, 2.88, -6.0), 46.0],
 	[42.4, Vector3(46.0, 2.95, 0.6), Vector3(47.0, 2.92, -6.0), 43.0],
-	[43.2, Vector3(45.8, 3.05, 3.6), Vector3(47.0, 2.85, -6.0), 46.0],
-	[43.9, Vector3(45.4, 3.25, 5.2), Vector3(46.9, 2.72, -6.0), 50.0],
+	[43.2, Vector3(46.0, 3.05, 2.2), Vector3(47.0, 2.88, -6.0), 45.0],
+	[43.9, Vector3(45.7, 3.20, 3.6), Vector3(46.95, 2.80, -6.0), 48.0],
 ]
 const DISSOLVES := [2.6, 6.0, 8.6, 13.4, 17.6, 20.8, 25.2, 28.2, 31.0, 34.0, 36.6]
 const SHAKES := [[20.77, 0.085], [25.78, 0.05], [28.06, 0.06]]
@@ -1433,12 +1440,12 @@ func _update(time: float) -> void:
 	sun.light_color = Color(1.0, lerpf(0.70, 0.52, dusk), lerpf(0.42, 0.30, dusk))
 	sun.rotation_degrees.x = lerpf(-31.0, -23.0, dusk)
 	if sky_mat:
-		sky_mat.sky_top_color = Color(0.07, 0.25, 0.58).lerp(Color(0.05, 0.13, 0.38), dusk)
-		sky_mat.sky_horizon_color = Color(0.96, 0.42, 0.18).lerp(Color(0.90, 0.30, 0.14), dusk)
-		sky_mat.ground_horizon_color = Color(0.88, 0.52, 0.30).lerp(Color(0.72, 0.36, 0.20), dusk)
+		sky_mat.sky_top_color = Color(0.10, 0.34, 0.68).lerp(Color(0.05, 0.16, 0.42), dusk)
+		sky_mat.sky_horizon_color = Color(0.94, 0.68, 0.46).lerp(Color(0.95, 0.46, 0.24), dusk)
+		sky_mat.ground_horizon_color = Color(0.78, 0.44, 0.26).lerp(Color(0.64, 0.32, 0.18), dusk)
 	if env_ref:
 		env_ref.background_energy_multiplier = lerpf(0.82, 0.68, dusk)
-		env_ref.fog_density = lerpf(0.0011, 0.0007, dusk)
+		env_ref.fog_density = lerpf(0.0009, 0.0006, dusk)
 		env_ref.adjustment_saturation = lerpf(1.18, 1.26, dusk)
 	flash_light.light_energy = bump(time, 20.77, 0.22) * 2.6
 	# --- animated world ---
