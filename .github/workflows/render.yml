@@ -1,4 +1,4 @@
-name: render-cafe-10s
+name: render-palmer-v3
 
 on:
   push:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  TOTAL_FRAMES: 300
+  TOTAL_FRAMES: 1320
   CHUNKS: 20
   FPS: 30
 
@@ -102,10 +102,7 @@ jobs:
             -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -r $FPS segment.mp4
           ENCODE_S=$(( $(date +%s) - T0 ))
           cat > timing.json <<EOF
-          {"chunk": $CHUNK, "from_frame": $FROM, "to_frame": $(( FROM + PER )),
-           "job_start_epoch": $JOB_START, "job_end_epoch": $(date +%s),
-           "fetch_s": ${FETCH_S:-0}, "import_s": ${IMPORT_S:-0},
-           "render_s": ${RENDER_S:-0}, "encode_s": $ENCODE_S}
+          {"chunk": $CHUNK, "from_frame": $FROM, "to_frame": $(( FROM + PER )), "job_start_epoch": $JOB_START, "job_end_epoch": $(date +%s), "fetch_s": ${FETCH_S:-0}, "import_s": ${IMPORT_S:-0}, "render_s": ${RENDER_S:-0}, "encode_s": $ENCODE_S}
           EOF
           cat timing.json
 
@@ -138,31 +135,30 @@ jobs:
           for i in $(seq 0 $((CHUNKS-1))); do
             echo "file '$PWD/segments/segment-$i/segment.mp4'" >> list.txt
           done
-          ffmpeg -y -v error -f concat -safe 0 -i list.txt -c copy results/cafe-10s-final.mp4
+          ffmpeg -y -v error -f concat -safe 0 -i list.txt -c copy results/palmer-plate-v3.mp4
           ffprobe -v error -select_streams v:0 -count_frames \
             -show_entries stream=width,height,r_frame_rate,nb_read_frames,duration \
-            -of json results/cafe-10s-final.mp4 > results/ffprobe.json
+            -of json results/palmer-plate-v3.mp4 > results/ffprobe.json
           cat results/ffprobe.json
-          ffmpeg -y -v error -i results/cafe-10s-final.mp4 \
-            -vf "select='eq(n\,21)+eq(n\,66)+eq(n\,114)+eq(n\,156)+eq(n\,198)+eq(n\,240)+eq(n\,282)',scale=240:427,tile=4x2:margin=4:padding=4" \
+          ffmpeg -y -v error -i results/palmer-plate-v3.mp4 \
+            -vf "select='eq(n\,30)+eq(n\,195)+eq(n\,390)+eq(n\,585)+eq(n\,774)+eq(n\,975)+eq(n\,1266)',scale=240:427,tile=4x2:margin=4:padding=4" \
             -frames:v 1 -q:v 3 results/contact-sheet.jpg
-          ffmpeg -y -v error -i results/cafe-10s-final.mp4 \
-            -vf "select='eq(n\,114)'" -frames:v 1 -q:v 3 results/frame-114.jpg
+          ffmpeg -y -v error -i results/palmer-plate-v3.mp4 \
+            -vf "select='eq(n\,774)'" -frames:v 1 -q:v 3 results/frame-114.jpg
           python3 - <<'PY'
           import json, glob, os, time
-          timings = [json.load(open(f)) for f in sorted(glob.glob('segments/segment-*/timing.json'),
-                     key=lambda p: int(p.split('-')[-1].split('/')[0]))]
+          timings = [json.load(open(f)) for f in sorted(glob.glob('segments/segment-*/timing.json'), key=lambda p: int(p.split('-')[-1].split('/')[0]))]
           start = min(t['job_start_epoch'] for t in timings)
           end = int(time.time())
           summary = {
               'run_id': os.environ.get('GITHUB_RUN_ID'),
               'sha': os.environ.get('GITHUB_SHA'),
-              'total_frames': 300, 'chunks': len(timings), 'fps': 30,
+              'total_frames': 1320, 'chunks': len(timings), 'fps': 30,
               'resolution': '720x1280',
               'earliest_chunk_start_epoch': start,
               'merge_end_epoch': end,
               'wall_clock_s_from_first_chunk_start': end - start,
-              'local_baseline_s': 501,
+              'local_baseline_s': 1576,
               'per_chunk': timings,
           }
           json.dump(summary, open('results/summary.json', 'w'), indent=2)
@@ -171,7 +167,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: cafe-10s-final
+          name: palmer-plate-v3
           path: results/
           retention-days: 30
 
@@ -202,9 +198,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mkdir -p /tmp/results
           cat > /tmp/results/summary.json <<EOF
-          {"status": "failed", "run_id": "${{ github.run_id }}", "sha": "${{ github.sha }}",
-           "note": "one or more render chunks failed; see Actions tab for logs",
-           "epoch": $(date +%s)}
+          {"status": "failed", "run_id": "${{ github.run_id }}", "sha": "${{ github.sha }}", "note": "one or more render chunks failed; see Actions tab for logs", "epoch": $(date +%s)}
           EOF
           git checkout --orphan render-results
           git rm -rf --cached . >/dev/null 2>&1 || true
