@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Fetch Godot + CC0 Poly Haven assets + decode sprites. Skips files already present (cache).
+# Fetch Godot + CC0 Poly Haven PBR + decode Palmer sprites (base64 in repo).
+# No voice, no captions/audio in this public repo; compositing stays local.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .cache-arx/godot
@@ -11,7 +12,6 @@ if [ ! -x "$GODOT_BIN" ]; then
   unzip -o -q .cache-arx/godot.zip -d .cache-arx/godot
   chmod +x "$GODOT_BIN"
 fi
-# Download missing CC0 assets, 8 in parallel
 missing=0
 while read -r url path; do
   [ -s "$path" ] && continue
@@ -22,13 +22,16 @@ while read -r url path; do
 done < ci/assets.txt
 wait
 echo "Assets downloaded this run: $missing"
-# Verify all present
 while read -r url path; do
   [ -s "$path" ] || { echo "MISSING $path"; exit 1; }
 done < ci/assets.txt
-# Decode drawn character sprites (base64 text in repo)
-for b64 in sprites/*.png.b64; do
-  out="project/assets/$(basename "$b64" .b64)"
-  [ -s "$out" ] || base64 -d "$b64" > "$out"
+# Decode drawn character + generated textures (base64 text in repo)
+for b64 in sprites/chars/*.png.b64 sprites/gen/*.png.b64; do
+  rel="${b64#sprites/}"
+  out="project/assets/${rel%.b64}"
+  mkdir -p "$(dirname "$out")"
+  base64 -d "$b64" > "$out"
 done
+# Force fresh import: cached .godot may belong to the cafe project
+rm -rf project/.godot
 echo "Fetch OK"

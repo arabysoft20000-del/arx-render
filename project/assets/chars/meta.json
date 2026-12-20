@@ -1,0 +1,182 @@
+{
+ "palmer_proud": {
+  "h": 1.7,
+  "feet_frac": 0.984,
+  "w": 355,
+  "th": 624
+ },
+ "palmer_shocked": {
+  "h": 1.7,
+  "feet_frac": 0.9839,
+  "w": 357,
+  "th": 623
+ },
+ "palmer_scheming": {
+  "h": 1.7,
+  "feet_frac": 0.9838,
+  "w": 333,
+  "th": 617
+ },
+ "palmer_point": {
+  "h": 1.7,
+  "feet_frac": 0.9836,
+  "w": 363,
+  "th": 608
+ },
+ "palmer_pleading": {
+  "h": 1.7,
+  "feet_frac": 0.9836,
+  "w": 282,
+  "th": 608
+ },
+ "palmer_exhausted": {
+  "h": 1.7,
+  "feet_frac": 0.9833,
+  "w": 374,
+  "th": 599
+ },
+ "bedouin_stand": {
+  "h": 1.7,
+  "feet_frac": 0.9834,
+  "w": 402,
+  "th": 602
+ },
+ "bedouin_profile": {
+  "h": 1.7,
+  "feet_frac": 0.9833,
+  "w": 248,
+  "th": 600
+ },
+ "bedouin_back": {
+  "h": 1.7,
+  "feet_frac": 0.9834,
+  "w": 306,
+  "th": 602
+ },
+ "bedouin_walk1": {
+  "h": 1.7,
+  "feet_frac": 0.9831,
+  "w": 385,
+  "th": 591
+ },
+ "bedouin_walk2": {
+  "h": 1.7,
+  "feet_frac": 0.9831,
+  "w": 391,
+  "th": 590
+ },
+ "bedouin_handsup": {
+  "h": 1.7,
+  "feet_frac": 0.9832,
+  "w": 487,
+  "th": 595
+ },
+ "guide": {
+  "h": 1.7,
+  "feet_frac": 0.9839,
+  "w": 288,
+  "th": 621
+ },
+ "sheikh_old": {
+  "h": 1.65,
+  "feet_frac": 0.984,
+  "w": 350,
+  "th": 626
+ },
+ "sheikh_young": {
+  "h": 1.7,
+  "feet_frac": 0.984,
+  "w": 285,
+  "th": 624
+ },
+ "warren": {
+  "h": 1.7,
+  "feet_frac": 0.9837,
+  "w": 321,
+  "th": 612
+ },
+ "companion": {
+  "h": 1.55,
+  "feet_frac": 0.9836,
+  "w": 368,
+  "th": 610
+ },
+ "tribesman": {
+  "h": 1.7,
+  "feet_frac": 0.9836,
+  "w": 334,
+  "th": 610
+ },
+ "camel_stand": {
+  "h": 2.05,
+  "feet_frac": 0.9814,
+  "w": 546,
+  "th": 538
+ },
+ "camel_kneel": {
+  "h": 1.45,
+  "feet_frac": 0.9761,
+  "w": 620,
+  "th": 418
+ },
+ "gold_sacks": {
+  "h": 0.95,
+  "feet_frac": 0.9787,
+  "w": 516,
+  "th": 469
+ },
+ "chest": {
+  "h": 0.85,
+  "feet_frac": 0.9777,
+  "w": 502,
+  "th": 448
+ },
+ "scroll": {
+  "h": 0.4,
+  "feet_frac": 0.9666,
+  "w": 533,
+  "th": 299
+ },
+ "lantern": {
+  "h": 0.5,
+  "feet_frac": 0.9794,
+  "w": 276,
+  "th": 486
+ },
+ "guide_walk1": {
+  "h": 1.7,
+  "feet_frac": 0.98125,
+  "w": 251,
+  "th": 640
+ },
+ "guide_walk2": {
+  "h": 1.7,
+  "feet_frac": 0.98125,
+  "w": 251,
+  "th": 640
+ },
+ "guide_walk3": {
+  "h": 1.7,
+  "feet_frac": 0.98125,
+  "w": 324,
+  "th": 640
+ },
+ "companion_walk1": {
+  "h": 1.55,
+  "feet_frac": 0.9809523809523809,
+  "w": 347,
+  "th": 630
+ },
+ "companion_walk2": {
+  "h": 1.55,
+  "feet_frac": 0.9809523809523809,
+  "w": 353,
+  "th": 630
+ },
+ "companion_walk3": {
+  "h": 1.55,
+  "feet_frac": 0.9809523809523809,
+  "w": 350,
+  "th": 630
+ }
+}
