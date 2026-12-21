@@ -113,19 +113,16 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	cam.position = Vector3(0, 2.0, 7.5)
 	cam.fov = 50.0
+	# CameraAttributesPhysical (4.5): DOF derives from aperture + focus distance;
+	# dof_blur_* properties belong to CameraAttributesPractical, not Physical.
 	var attr := CameraAttributesPhysical.new()
 	attr.frustum_focal_length = 35.0
-	attr.exposure_aperture = 2.8
-	attr.dof_blur_far_enabled = true
-	attr.dof_blur_far_distance = 9.0
-	attr.dof_blur_far_transition = 4.0
-	attr.dof_blur_near_enabled = true
-	attr.dof_blur_near_distance = 3.0
-	attr.dof_blur_near_transition = 1.5
-	attr.dof_blur_amount = 0.12
+	attr.frustum_focus_distance = 9.5
+	attr.exposure_aperture = 1.4
+	attr.exposure_shutter_speed = 100.0
 	cam.attributes = attr
 	add_child(cam)
-	cam.look_at(Vector3(0, 1.2, -2))
+	cam.look_at_from_position(cam.position, Vector3(0, 1.2, -2))
 
 func _add_box(pos: Vector3, size: Vector3, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
@@ -138,5 +135,5 @@ func _add_box(pos: Vector3, size: Vector3, mat: Material) -> void:
 
 func _process(delta: float) -> void:
 	t += delta
-	cam.position = Vector3(sin(t * 0.4) * 0.8, 2.0 - t * 0.15, 7.5 - t * 1.2)
-	cam.look_at(Vector3(0, 1.2, -2))
+	if cam and cam.is_inside_tree():
+		cam.look_at_from_position(Vector3(sin(t * 0.4) * 0.8, 2.0 - t * 0.15, 7.5 - t * 1.2), Vector3(0, 1.2, -2))
