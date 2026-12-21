@@ -853,11 +853,33 @@ func _ready() -> void:
 			meta[k] = {"h": 1.72, "feet_frac": 0.9938}
 		meta["soldier_kneel_inspect"] = {"h": 1.25, "feet_frac": 0.9938}
 	if true:
+		# Character texture loading, triple path. CI plates (rounds 3-5) lost ALL
+		# soldiers while local stills showed them; discs/flashlights rendered, so
+		# place() ran but sprites drew nothing. Path 1 bypasses fetch/import/cache
+		# entirely: decode the repo b64 sprite in GDScript. Path 2 is the Palmer
+		# CI-proven imported-resource load. Path 3 is the raw PNG file.
 		for k in meta.keys():
-			var img := Image.load_from_file(ProjectSettings.globalize_path("res://assets/chars/" + k + ".png"))
-			if img:
-				img.generate_mipmaps()
-				tex[k] = ImageTexture.create_from_image(img)
+			var loaded := ""
+			var b64_path := ProjectSettings.globalize_path("res://../sprites/chars/" + k + ".png.b64")
+			if FileAccess.file_exists(b64_path):
+				var raw := Marshalls.base64_to_raw(FileAccess.get_file_as_string(b64_path).strip_edges())
+				var img := Image.new()
+				if raw.size() > 1000 and img.load_png_from_buffer(raw) == OK:
+					img.generate_mipmaps()
+					tex[k] = ImageTexture.create_from_image(img)
+					loaded = "b64"
+			if not tex.has(k):
+				var res_tex: Texture2D = load("res://assets/chars/" + k + ".png")
+				if res_tex:
+					tex[k] = res_tex
+					loaded = "import"
+			if not tex.has(k):
+				var img2 := Image.load_from_file(ProjectSettings.globalize_path("res://assets/chars/" + k + ".png"))
+				if img2:
+					img2.generate_mipmaps()
+					tex[k] = ImageTexture.create_from_image(img2)
+					loaded = "file"
+			print("CHAR_TEX ", k, " via=", loaded, " size=", tex[k].get_size() if tex.has(k) else "MISSING")
 
 	MAT["ground"] = pbr("aerial_sand", Vector2(26, 18), Color(0.24, 0.30, 0.20))
 	MAT["mud"] = pbr("aerial_sand", Vector2(3, 3), Color(0.25, 0.19, 0.14))

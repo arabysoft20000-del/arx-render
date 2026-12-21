@@ -34,6 +34,12 @@ for b64 in sprites/chars/*.png.b64 sprites/gen/*.png.b64 sprites/gen/*.jpg.b64; 
   mkdir -p "$(dirname "$out")"
   base64 -d "$b64" > "$out"
 done
+# Verify soldier sprites decoded (CI plates lost all characters rounds 3-5; fail loud)
+for s in soldier_stand soldier_shocked soldier_point_up soldier_kneel_inspect soldier_walk1 soldier_walk2 soldier_back; do
+  sz=$(stat -c%s "project/assets/chars/$s.png" 2>/dev/null || echo 0)
+  echo "CHAR_SPRITE $s.png bytes=$sz"
+  [ "$sz" -gt 100000 ] || { echo "MISSING/SMALL soldier sprite $s"; exit 1; }
+done
 # Decode GLB models (gzip+base64 text in repo: Quaternius/Kenney CC0 + lightened Poly Haven hero tree)
 for b64 in sprites/models/*/*.glb.gz.b64; do
   [ -e "$b64" ] || continue
