@@ -846,11 +846,15 @@ func _ready() -> void:
 	range_frame = range_from
 	if FileAccess.file_exists("res://assets/chars/meta.json"):
 		meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/chars/meta.json"))
-	if meta.is_empty():
-		# Embedded fallback: round-3 plate lost ALL characters because meta.json
-		# never reached CI. Never again — poses/heights baked in as safety net.
-		for k in ["soldier_stand","soldier_shocked","soldier_point_up","soldier_walk1","soldier_walk2","soldier_back"]:
+	# ALWAYS merge soldier poses, whatever meta.json contains. CI run 50882354551
+	# proved meta.json at runtime can be the OLD Palmer meta (workflow cache
+	# restores project/assets over checkout): non-empty, so the old is_empty()
+	# fallback never fired and soldier keys never entered tex. Baked-in poses
+	# are authoritative for this short; meta.json only supplements.
+	for k in ["soldier_stand","soldier_shocked","soldier_point_up","soldier_walk1","soldier_walk2","soldier_back"]:
+		if not meta.has(k):
 			meta[k] = {"h": 1.72, "feet_frac": 0.9938}
+	if not meta.has("soldier_kneel_inspect"):
 		meta["soldier_kneel_inspect"] = {"h": 1.25, "feet_frac": 0.9938}
 	if true:
 		# Character texture loading, triple path. CI plates (rounds 3-5) lost ALL
