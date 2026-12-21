@@ -51,6 +51,9 @@ var env_ref: Environment
 var sky_mat: ProceduralSkyMaterial
 var dissolve_quad: MeshInstance3D
 var flag_cloth: Node3D
+var cloud_small: Node3D
+var cloud_big: Node3D
+var city_group: Node3D
 
 func hashf(a: int, b: int) -> float:
 	var n := sin(float(a * 127 + b * 311) * 12.9898) * 43758.5453
@@ -402,6 +405,92 @@ func crate(parent: Node3D, pos: Vector3, s: float, rot_y: float) -> void:
 	box(g, Vector3(0, s * 0.5, s * 0.51), Vector3(s * 1.25, s * 0.16, 0.05), MAT["planks_dark"], Vector3(0, 0, 42), false)
 	box(g, Vector3(0, s * 0.5, s * 0.51), Vector3(s * 1.25, s * 0.16, 0.05), MAT["planks_dark"], Vector3(0, 0, -42), false)
 
+func jp_house(parent: Node3D, pos: Vector3, w: float, h: float, rot_y: float, wall: Material) -> void:
+	var g := Node3D.new()
+	g.position = pos
+	g.rotation_degrees.y = rot_y
+	parent.add_child(g)
+	box(g, Vector3(0, h * 0.5, 0), Vector3(w, h, w * 0.85), wall)
+	box(g, Vector3(-w * 0.28, h + w * 0.16, 0), Vector3(w * 0.72, 0.14, w * 1.02), MAT["tile_roof"], Vector3(0, 0, 30))
+	box(g, Vector3(w * 0.28, h + w * 0.16, 0), Vector3(w * 0.72, 0.14, w * 1.02), MAT["tile_roof"], Vector3(0, 0, -30))
+	box(g, Vector3(0, h * 0.42, w * 0.44), Vector3(w * 0.34, h * 0.62, 0.06), MAT["door"], Vector3.ZERO, false)
+	for wx in [-w * 0.30, w * 0.30]:
+		box(g, Vector3(wx, h * 0.62, w * 0.44), Vector3(w * 0.26, h * 0.34, 0.05), MAT["window_warm"], Vector3.ZERO, false)
+
+func mushroom(parent: Node3D, pos: Vector3, scale_f: float, mat: Material) -> Node3D:
+	var g := Node3D.new()
+	g.position = pos
+	parent.add_child(g)
+	cyl(g, Vector3(0, 1.6, 0), 0.55, 3.2, mat, Vector3.ZERO, 14, 0.95)
+	sph(g, Vector3(0, 3.6, 0), Vector3(3.6, 1.9, 3.6), mat)
+	sph(g, Vector3(-1.1, 3.25, 0.3), Vector3(2.2, 1.4, 2.2), mat)
+	sph(g, Vector3(1.15, 3.3, -0.25), Vector3(2.3, 1.45, 2.3), mat)
+	sph(g, Vector3(0, 4.35, 0), Vector3(2.4, 1.5, 2.4), mat)
+	g.scale = Vector3.ONE * scale_f
+	return g
+
+func build_city(parent: Node3D) -> void:
+	city_group = Node3D.new()
+	city_group.position = Vector3(-31, 0, -13)
+	city_group.rotation_degrees.y = 18
+	parent.add_child(city_group)
+	# river with bridge in front of city
+	var river := box(city_group, Vector3(0, 0.04, 5.2), Vector3(30, 0.08, 3.6), MAT["river"], Vector3.ZERO, false)
+	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	box(city_group, Vector3(0, 0.10, 3.25), Vector3(30, 0.18, 0.5), MAT["stone"], Vector3.ZERO, false)
+	box(city_group, Vector3(0, 0.10, 7.15), Vector3(30, 0.18, 0.5), MAT["stone"], Vector3.ZERO, false)
+	box(city_group, Vector3(2.5, 0.42, 5.2), Vector3(1.9, 0.22, 4.6), MAT["planks"])
+	for rz in [3.4, 5.2, 7.0]:
+		box(city_group, Vector3(1.62, 0.85, rz), Vector3(0.09, 0.7, 0.09), MAT["pole"])
+		box(city_group, Vector3(3.38, 0.85, rz), Vector3(0.09, 0.7, 0.09), MAT["pole"])
+	beam(city_group, Vector3(1.62, 1.18, 3.2), Vector3(1.62, 1.18, 7.2), 0.04, MAT["pole"], 6)
+	beam(city_group, Vector3(3.38, 1.18, 3.2), Vector3(3.38, 1.18, 7.2), 0.04, MAT["pole"], 6)
+	# streets
+	box(city_group, Vector3(0, 0.03, 1.6), Vector3(28, 0.06, 1.7), MAT["road"], Vector3.ZERO, false)
+	box(city_group, Vector3(-3.5, 0.03, -2.5), Vector3(1.7, 0.06, 11), MAT["road"], Vector3.ZERO, false)
+	box(city_group, Vector3(4.5, 0.03, -2.5), Vector3(1.7, 0.06, 11), MAT["road"], Vector3.ZERO, false)
+	# wooden houses rows
+	var walls: Array = [MAT["house_wall"], MAT["planks"], MAT["canvas_wall"]]
+	for i in range(26):
+		var row := i / 9
+		var col := i % 9
+		var hx := -11.5 + col * 2.85 + hashf(i, 111) * 0.7
+		var hz := -0.6 - row * 3.1 + hashf(i, 112) * 0.5
+		if absf(hx + 3.5) < 1.5 or absf(hx - 4.5) < 1.5:
+			continue
+		jp_house(city_group, Vector3(hx, 0, hz), 1.9 + hashf(i, 113) * 0.7, 1.5 + hashf(i, 114) * 1.1, hashf(i, 115) * 14.0 - 7.0, walls[i % 3])
+	# dome building silhouette (exhibition hall-like) by the river
+	var dome := Node3D.new()
+	dome.position = Vector3(-6.8, 0, 1.9)
+	city_group.add_child(dome)
+	box(dome, Vector3(0, 1.15, 0), Vector3(3.4, 2.3, 2.6), MAT["stone"])
+	for wx in [-1.15, -0.4, 0.4, 1.15]:
+		box(dome, Vector3(wx, 1.25, 1.33), Vector3(0.5, 1.5, 0.06), MAT["window_dim"], Vector3.ZERO, false)
+	cyl(dome, Vector3(0, 2.55, 0), 1.05, 0.55, MAT["stone"], Vector3.ZERO, 18)
+	sph(dome, Vector3(0, 3.25, 0), Vector3(2.25, 1.65, 2.25), MAT["dome_top"])
+	cyl(dome, Vector3(0, 4.25, 0), 0.09, 0.65, MAT["steel"], Vector3.ZERO, 8)
+	# pagoda-ish tower + utility poles + lanterns along street
+	var pag := Node3D.new()
+	pag.position = Vector3(8.6, 0, -3.4)
+	city_group.add_child(pag)
+	for lvl in range(4):
+		var wdt := 2.3 - lvl * 0.42
+		box(pag, Vector3(0, 0.65 + lvl * 1.18, 0), Vector3(wdt, 1.15, wdt), MAT["planks_dark"])
+		box(pag, Vector3(0, 1.32 + lvl * 1.18, 0), Vector3(wdt + 0.85, 0.16, wdt + 0.85), MAT["tile_roof"], Vector3(0, 45, 0))
+	cyl(pag, Vector3(0, 5.35, 0), 0.06, 0.9, MAT["steel"], Vector3.ZERO, 8)
+	for i in range(6):
+		var px := -11.0 + i * 4.4
+		cyl(city_group, Vector3(px, 1.9, 2.65), 0.06, 3.8, MAT["pole"], Vector3.ZERO, 8)
+		box(city_group, Vector3(px, 3.55, 2.65), Vector3(1.15, 0.09, 0.09), MAT["pole"])
+		sph(city_group, Vector3(px + 1.4, 1.55, 2.45), Vector3(0.34, 0.42, 0.34), MAT["lantern_warm"])
+		cyl(city_group, Vector3(px + 1.4, 0.7, 2.45), 0.045, 1.4, MAT["pole"], Vector3.ZERO, 7)
+	# scale clouds: small (1945) then giant silhouette behind city (250x)
+	cloud_small = mushroom(city_group, Vector3(-1.5, 0.4, -8.5), 0.55, MAT["cloud_smoke"])
+	cloud_big = mushroom(city_group, Vector3(3.5, 0.2, -13.5), 0.2, MAT["cloud_big"])
+	cloud_small.visible = false
+	cloud_big.visible = false
+
+
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--still="):
@@ -420,8 +509,10 @@ func _ready() -> void:
 	if FileAccess.file_exists("res://assets/chars/meta.json"):
 		meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/chars/meta.json"))
 		for k in meta.keys():
-			if ResourceLoader.exists("res://assets/chars/" + k + ".png"):
-				tex[k] = load("res://assets/chars/" + k + ".png")
+			var img := Image.load_from_file(ProjectSettings.globalize_path("res://assets/chars/" + k + ".png"))
+			if img:
+				img.generate_mipmaps()
+				tex[k] = ImageTexture.create_from_image(img)
 
 	MAT["ground"] = pbr("aerial_sand", Vector2(26, 18), Color(0.24, 0.30, 0.20))
 	MAT["mud"] = pbr("aerial_sand", Vector2(3, 3), Color(0.34, 0.26, 0.19))
@@ -468,6 +559,14 @@ func _ready() -> void:
 	MAT["rock"] = std(Color(0.42, 0.42, 0.40), 0.95)
 	MAT["safe_green"] = emissive(Color(0.25, 0.85, 0.42), 0.9)
 	MAT["arm_red"] = emissive(Color(0.9, 0.22, 0.16), 0.45)
+	MAT["tile_roof"] = std(Color(0.20, 0.23, 0.28), 0.85)
+	MAT["canvas_wall"] = std(Color(0.80, 0.74, 0.62), 0.95)
+	MAT["stone"] = std(Color(0.58, 0.56, 0.50), 0.92)
+	MAT["dome_top"] = std(Color(0.30, 0.48, 0.44), 0.5, 0.45)
+	MAT["river"] = std(Color(0.12, 0.22, 0.34), 0.10, 0.6)
+	MAT["lantern_warm"] = emissive(Color(1.0, 0.66, 0.34), 0.9)
+	MAT["cloud_smoke"] = alpha_mat(Color(0.62, 0.60, 0.58, 0.88))
+	MAT["cloud_big"] = alpha_mat(Color(0.30, 0.28, 0.30, 0.92))
 
 	# ---- soft night environment (readable, calm) ----
 	var we := WorldEnvironment.new()
@@ -579,6 +678,7 @@ func _ready() -> void:
 
 	house(root, Vector3(-11.5, 0, -14.5), 14)
 	barn(root, Vector3(13.5, 0, -16.5), -12)
+	build_city(root)
 	truck(root, Vector3(-6.8, 0, 4.6), 168)
 	truck(root, Vector3(10.5, 0, 5.2), 195)
 	# hay bales, crates, barrels
@@ -758,9 +858,9 @@ const CAM_KEYS := [
 	[7.8, Vector3(-2.0, 3.4, 9.5), Vector3(-7.0, 10.5, -13.0), 54.0],
 	[10.2, Vector3(0.5, 4.4, 8.0), Vector3(-1.0, 11.8, -14.0), 52.0],
 	[12.2, Vector3(3.0, 4.8, 7.0), Vector3(3.0, 11.2, -14.0), 50.0],
-	[14.8, Vector3(5.0, 4.0, 8.5), Vector3(6.0, 10.0, -13.0), 52.0],
-	[17.2, Vector3(2.5, 2.6, 9.0), Vector3(0.2, 5.5, -3.0), 54.0],
-	[19.4, Vector3(-3.8, 2.2, 7.2), Vector3(0.2, 4.6, -1.0), 52.0],
+	[14.8, Vector3(-19.0, 7.5, 2.0), Vector3(-31.0, 2.6, -14.0), 54.0],
+	[17.2, Vector3(-23.0, 6.0, -1.0), Vector3(-32.0, 4.2, -16.0), 52.0],
+	[19.4, Vector3(-6.5, 3.0, 7.6), Vector3(0.2, 4.6, -1.0), 52.0],
 	[20.8, Vector3(-2.6, 3.6, 6.4), Vector3(0.2, 6.2, -1.0), 50.0],
 	[22.2, Vector3(-0.8, 3.0, 5.8), Vector3(0.4, 4.4, -0.9), 50.0],
 	[23.6, Vector3(1.8, 2.0, 6.2), Vector3(0.2, 2.6, -0.6), 52.0],
@@ -927,6 +1027,18 @@ func _update(time: float) -> void:
 		switch_lever.rotation_degrees.z = sin(time * 31.0) * tremble * 0.35
 	if safe_plate_mat:
 		safe_plate_mat.emission_energy_multiplier = 0.85 + bump(time, EV["locked"], 0.5) * 0.9 + bump(time, EV["final_switch"], 0.5) * 0.9 + sin(time * 2.2) * 0.08
+
+	# Hiroshima scale: small cloud on 250, giant silhouette grows on هيروشيما
+	if cloud_small:
+		var cu := clamp01((time - EV["x250"]) / 1.6)
+		cloud_small.visible = time >= EV["x250"] - 0.3 and time < EV["disaster"] + 0.6
+		cloud_small.scale = Vector3.ONE * (0.18 + ease_out(cu) * 0.42)
+		cloud_small.position.y = 0.4 + cu * 1.1
+	if cloud_big:
+		var bu := clamp01((time - EV["hiroshima"]) / 1.8)
+		cloud_big.visible = time >= EV["hiroshima"] - 0.2 and time < EV["disaster"] + 0.8
+		cloud_big.scale = Vector3.ONE * (0.25 + ease_out(bu) * 2.15)
+		cloud_big.position.y = 0.2 + bu * 2.6
 
 	# ---- soldiers (drawn 2.5D, grounded, no lip movement) ----
 	var hook_shock: bool = time < EV["date"]
