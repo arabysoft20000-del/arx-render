@@ -485,8 +485,8 @@ func build_city(parent: Node3D) -> void:
 		sph(city_group, Vector3(px + 1.4, 1.55, 2.45), Vector3(0.34, 0.42, 0.34), MAT["lantern_warm"])
 		cyl(city_group, Vector3(px + 1.4, 0.7, 2.45), 0.045, 1.4, MAT["pole"], Vector3.ZERO, 7)
 	# scale clouds: small (1945) then giant silhouette behind city (250x)
-	cloud_small = mushroom(city_group, Vector3(-1.5, 0.4, -8.5), 0.55, MAT["cloud_smoke"])
-	cloud_big = mushroom(city_group, Vector3(3.5, 0.2, -13.5), 0.2, MAT["cloud_big"])
+	cloud_small = mushroom(city_group, Vector3(5.5, 0.4, -7.5), 0.55, MAT["cloud_smoke"])
+	cloud_big = mushroom(city_group, Vector3(9.5, 0.2, -11.5), 0.2, MAT["cloud_big"])
 	cloud_small.visible = false
 	cloud_big.visible = false
 
@@ -559,7 +559,7 @@ func _ready() -> void:
 	MAT["rock"] = std(Color(0.42, 0.42, 0.40), 0.95)
 	MAT["safe_green"] = emissive(Color(0.25, 0.85, 0.42), 0.9)
 	MAT["arm_red"] = emissive(Color(0.9, 0.22, 0.16), 0.45)
-	MAT["tile_roof"] = std(Color(0.20, 0.23, 0.28), 0.85)
+	MAT["tile_roof"] = std(Color(0.24, 0.25, 0.27), 0.85)
 	MAT["canvas_wall"] = std(Color(0.80, 0.74, 0.62), 0.95)
 	MAT["stone"] = std(Color(0.58, 0.56, 0.50), 0.92)
 	MAT["dome_top"] = std(Color(0.30, 0.48, 0.44), 0.5, 0.45)
@@ -667,10 +667,10 @@ func _ready() -> void:
 	tree(root, Vector3(0, 0, -1.2), 7.6, 11, true)
 	tree(root, Vector3(-9.5, 0, -7.5), 6.2, 21)
 	tree(root, Vector3(8.5, 0, -9.0), 6.8, 31)
-	tree(root, Vector3(-20, 0, -11), 7.4, 41)
+	tree(root, Vector3(-17, 0, -18), 7.4, 41)
 	tree(root, Vector3(21, 0, -12), 7.0, 51)
 	tree(root, Vector3(33, 0, -8), 6.4, 61)
-	tree(root, Vector3(-30, 0, -6), 6.0, 71)
+	tree(root, Vector3(-38, 0, -4), 6.0, 71)
 	tree(root, Vector3(14.5, 0, 3.5), 5.4, 81)
 	tree(root, Vector3(-14.5, 0, 4.5), 5.8, 91)
 	for i in range(12):
@@ -859,7 +859,7 @@ const CAM_KEYS := [
 	[10.2, Vector3(0.5, 4.4, 8.0), Vector3(-1.0, 11.8, -14.0), 52.0],
 	[12.2, Vector3(3.0, 4.8, 7.0), Vector3(3.0, 11.2, -14.0), 50.0],
 	[14.8, Vector3(-19.0, 7.5, 2.0), Vector3(-31.0, 2.6, -14.0), 54.0],
-	[17.2, Vector3(-23.0, 6.0, -1.0), Vector3(-32.0, 4.2, -16.0), 52.0],
+	[17.2, Vector3(-21.5, 7.0, 0.5), Vector3(-32.0, 3.6, -16.0), 52.0],
 	[19.4, Vector3(-6.5, 3.0, 7.6), Vector3(0.2, 4.6, -1.0), 52.0],
 	[20.8, Vector3(-2.6, 3.6, 6.4), Vector3(0.2, 6.2, -1.0), 50.0],
 	[22.2, Vector3(-0.8, 3.0, 5.8), Vector3(0.4, 4.4, -0.9), 50.0],
@@ -1032,12 +1032,12 @@ func _update(time: float) -> void:
 	if cloud_small:
 		var cu := clamp01((time - EV["x250"]) / 1.6)
 		cloud_small.visible = time >= EV["x250"] - 0.3 and time < EV["disaster"] + 0.6
-		cloud_small.scale = Vector3.ONE * (0.18 + ease_out(cu) * 0.42)
+		cloud_small.scale = Vector3.ONE * (0.25 + ease_out(cu) * 0.65)
 		cloud_small.position.y = 0.4 + cu * 1.1
 	if cloud_big:
 		var bu := clamp01((time - EV["hiroshima"]) / 1.8)
 		cloud_big.visible = time >= EV["hiroshima"] - 0.2 and time < EV["disaster"] + 0.8
-		cloud_big.scale = Vector3.ONE * (0.25 + ease_out(bu) * 2.15)
+		cloud_big.scale = Vector3.ONE * (0.35 + ease_out(bu) * 2.9)
 		cloud_big.position.y = 0.2 + bu * 2.6
 
 	# ---- soldiers (drawn 2.5D, grounded, no lip movement) ----
