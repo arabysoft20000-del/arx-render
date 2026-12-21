@@ -19,7 +19,7 @@ while read -r url path; do
   [ -s "$path" ] && continue
   missing=$((missing+1))
   mkdir -p "$(dirname "$path")"
-  ( curl -fsSL --retry 3 -o "$path.tmp" "$url" && mv "$path.tmp" "$path" ) &
+  ( curl -fsSL --connect-timeout 10 --max-time 120 --retry 3 --retry-delay 5 -o "$path.tmp" "$url" && mv "$path.tmp" "$path" ) &
   while [ "$(jobs -r | wc -l)" -ge 8 ]; do wait -n; done
 done < ci/assets.txt
 wait
@@ -42,15 +42,26 @@ for b64 in sprites/models/*/*.glb.gz.b64; do
   mkdir -p "$(dirname "$out")"
   base64 -d "$b64" | gunzip -c > "$out"
 done
-# ambientCG CC0 PavingStones036 (Hiroshima street): zip fetch, maps only
+# ambientCG CC0 PavingStones036 (Hiroshima street): zip fetch, maps only.
+# Cache hit (project/assets cached by workflow) skips download entirely.
+# Bounded timeouts + fallback: ambientCG unreachable must NOT fail the chunk —
+# main.gd guards with ResourceLoader.exists and falls back to flat street color.
 if [ ! -s project/assets/pbr_ambient/PavingStones036_1K-JPG_Color.jpg ]; then
   mkdir -p project/assets/pbr_ambient
-  curl -fsSL --retry 3 -o /tmp/PavingStones036.zip \
-    "https://ambientcg.com/get?file=PavingStones036_1K-JPG.zip"
-  unzip -o -q -j /tmp/PavingStones036.zip \
-    "PavingStones036_1K-JPG_Color.jpg" "PavingStones036_1K-JPG_NormalGL.jpg" \
-    "PavingStones036_1K-JPG_Roughness.jpg" "PavingStones036_1K-JPG_AmbientOcclusion.jpg" \
-    -d project/assets/pbr_ambient
+  if curl -fsSL --connect-timeout 10 --max-time 60 \
+       --retry 3 --retry-delay 5 --retry-connrefused \
+       -o /tmp/PavingStones036.zip \
+       "https://ambientcg.com/get?file=PavingStones036_1K-JPG.zip" \
+     && unzip -o -q -j /tmp/PavingStones036.zip \
+       "PavingStones036_1K-JPG_Color.jpg" "PavingStones036_1K-JPG_NormalGL.jpg" \
+       "PavingStones036_1K-JPG_Roughness.jpg" "PavingStones036_1K-JPG_AmbientOcclusion.jpg" \
+       -d project/assets/pbr_ambient \
+     && [ -s project/assets/pbr_ambient/PavingStones036_1K-JPG_Color.jpg ]; then
+    echo "ambientCG PavingStones036 fetched"
+  else
+    echo "WARN ambientCG unreachable; continuing without street maps (scene fallback)"
+    rm -f project/assets/pbr_ambient/PavingStones036_1K-JPG_*.jpg
+  fi
 fi
 # Megascans photogrammetry (ephemeral, manifest-only; fallback-safe)
 python3 ci/fetch-megascans.py
