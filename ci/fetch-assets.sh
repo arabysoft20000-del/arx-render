@@ -26,7 +26,7 @@ while read -r url path; do
   [ -s "$path" ] || { echo "MISSING $path"; exit 1; }
 done < ci/assets.txt
 # Decode drawn character + generated textures (base64 text in repo)
-for b64 in sprites/chars/*.png.b64 sprites/gen/*.png.b64; do
+for b64 in sprites/chars/*.png.b64 sprites/gen/*.png.b64 sprites/gen/*.jpg.b64; do
   rel="${b64#sprites/}"
   out="project/assets/${rel%.b64}"
   mkdir -p "$(dirname "$out")"

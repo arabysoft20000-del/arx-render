@@ -47,3 +47,4 @@ https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp
 https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_diff_1k.jpg project/assets/models/street_lamp_01/textures/street_lamp_01_diff_1k.jpg
 https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_nor_gl_1k.jpg project/assets/models/street_lamp_01/textures/street_lamp_01_nor_gl_1k.jpg
 https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/street_lamp_01/street_lamp_01.bin project/assets/models/street_lamp_01/street_lamp_01.bin
+https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/qwantani_morning_puresky_1k.hdr project/assets/qwantani_morning_puresky_1k.hdr

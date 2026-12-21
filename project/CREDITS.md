@@ -8,13 +8,15 @@ Total size: **46.41 MB** (31 model folders; every glTF/GLB external reference ve
 ## Poly Haven (all assets CC0 — https://polyhaven.com/license)
 
 Downloaded via the Poly Haven API (`https://api.polyhaven.com/files/<id>`), glTF 1k.
-The hero tree was geometry-simplified locally with glTF-Transform
-(`simplify`, error 0.01) because the original is 46 MB / ~1M+ triangles;
-materials (incl. leaf alpha) are embedded in the GLB (see packaging note).
+The two trees and the shrub were geometry-simplified locally with glTF-Transform
+(`simplify`, error 0.01) because the originals are 46–66 MB / ~1M+ triangles;
+textures and materials (incl. leaf alpha) are embedded unchanged in the GLB.
 
 | Model | Folder | Size | Source | Author | License |
 |---|---|---|---|---|---|
 | Island Tree 02 (hero tree, simplified ratio 0.12, 125,921 tris, orig. 46.17 MB) | `island_tree_02/island_tree_02_simplified.glb` | 12.40 MB | https://polyhaven.com/a/island_tree_02 | Rob Tuytel (scanning, processing), Rico Cilliers (cleanup, processing) | CC0 |
+| Island Tree 01 (background variant, simplified ratio 0.10, orig. 66.34 MB) | `island_tree_01/island_tree_01_simplified.glb` | 14.72 MB | https://polyhaven.com/a/island_tree_01 | Rob Tuytel (scanning, processing), Rico Cilliers (cleanup, processing) | CC0 |
+| Shrub 01 (simplified ratio 0.25, orig. 6.88 MB) | `shrub_01/shrub_01_simplified.glb` | 2.95 MB | https://polyhaven.com/a/shrub_01 | Rico Cilliers | CC0 |
 | Grass Medium 01 | `grass_medium_01/grass_medium_01_1k.gltf` (+ .bin, textures/) | 3.07 MB | https://polyhaven.com/a/grass_medium_01 | Rob Tuytel (photography), Rico Cilliers (modeling) | CC0 |
 | Wooden Military Crate | `wooden_military_crate/wooden_military_crate_1k.gltf` (+ .bin, textures/) | 3.05 MB | https://polyhaven.com/a/wooden_military_crate | Prabhjinder Singh | CC0 |
 | Ammo Box | `ammo_box/ammo_box_1k.gltf` (+ .bin, textures/) | 1.47 MB | https://polyhaven.com/a/ammo_box | DanKit | CC0 |
@@ -82,16 +84,22 @@ included where the GLB references it.
   Poly by Google / other authors (CC-BY or unverified); Quaternius "Temple" models
   above are the closest CC0 option. Wooden Hiroshima houses: reuse
   Quaternius House / Kenney houses with dark wood material.
-
 ## Render packaging (2026-12-21, Goldsboro v3)
 
-For the GitHub render snapshot the hero tree GLB was lightened further with
-glTF-Transform (same filename; replaced locally after t=1s/t=23s still
-comparison showed equivalent silhouette/canopy): island_tree_02 simplify
-ratio 0.30 (12.40 MB -> 4.34 MB, textures 1024), then textures resized to 512
-and simplify ratio 0.60, error 0.01 (4.34 MB -> 2.05 MB). island_tree_01 and
-shrub_01 were dropped from the scene/snapshot to fit the push size cap:
-background trees reuse island_tree_02 and the former shrub spots use crossed
-grass_medium_01 clumps. GLB models travel gzip+base64 in `sprites/models/`;
-Poly Haven glTF bin/textures are fetched in CI from dl.polyhaven.org
-(see `ci/assets.txt`). All CC0 as above.
+For the GitHub render snapshot the three Poly Haven vegetation GLBs were lightened
+further with glTF-Transform (same filenames; originals replaced locally after
+t=1s/t=23s still comparison showed equivalent silhouette/canopy):
+island_tree_02 textures kept 1024, simplify ratio 0.30 (12.40 MB -> 4.34 MB);
+island_tree_01 textures 512, simplify ratio 0.35 (14.72 MB -> 4.52 MB);
+shrub_01 textures 512, simplify ratio 0.50 (2.95 MB -> 0.87 MB).
+GLB models travel gzip+base64 in `sprites/models/`; Poly Haven glTF bin/textures
+are fetched in CI from dl.polyhaven.org (see `ci/assets.txt`). All CC0 as above.
+
+## Quality round 2 (2026-12-21)
+- Daylight HDRI sky for Hiroshima insert: Poly Haven `qwantani_morning_puresky` 1k
+  (https://polyhaven.com/a/qwantani_morning_puresky, CC0), fetched in CI via
+  ci/assets.txt; crossfaded over the NC night HDRI (`satara_night_no_lamps`).
+- Procedural detail textures generated in-house (PIL, no external license):
+  `assets/gen/gen_aircraft.jpg` (panel lines/rivets/soot/USAF-style star marking),
+  `gen_aircraft_rough.png`, `gen_bomb.jpg` (scratches/rust/stencil bars),
+  `gen_canvas.jpg` (weathered olive parachute canvas).

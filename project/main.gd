@@ -71,6 +71,9 @@ var pages: Array = []
 var motes: Array = []
 var wreck_ref: Node3D
 var flash_cones: Array = []
+var smoke_trail: Array = []
+var day_dome_mat: ShaderMaterial
+var engine_fire: Array = []
 
 func hashf(a: int, b: int) -> float:
 	var n := sin(float(a * 127 + b * 311) * 12.9898) * 43758.5453
@@ -108,6 +111,20 @@ func pbr(id: String, uv := Vector2.ONE, tint := Color.WHITE) -> StandardMaterial
 	m.heightmap_scale = 2.5
 	return m
 
+func tex_mat(path: String, rough := 0.55, metal := 0.35, uv := Vector2.ONE, tint := Color.WHITE, rough_path := "") -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	if ResourceLoader.exists(path):
+		m.albedo_texture = load(path)
+	m.albedo_color = tint
+	m.set("texture_repeat", 1)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.uv1_scale = Vector3(uv.x, uv.y, 1.0)
+	m.roughness = rough
+	m.metallic = metal
+	if rough_path != "" and ResourceLoader.exists(rough_path):
+		m.roughness_texture = load(rough_path)
+	return m
+
 func emissive(c: Color, energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
@@ -123,6 +140,14 @@ func alpha_mat(c: Color) -> StandardMaterial3D:
 	m.albedo_color = c
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+func cone_mat(c: Color) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_disabled;\nuniform vec4 tint : source_color;\nvoid fragment() { float ndv = abs(dot(normalize(NORMAL), normalize(VIEW))); float axial = sin(clamp(UV.y, 0.0, 1.0) * 3.14159); ALBEDO = tint.rgb; ALPHA = tint.a * pow(ndv, 1.6) * pow(max(axial, 0.0), 0.7); }"
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tint", c)
 	return m
 
 func box(parent: Node3D, pos: Vector3, size: Vector3, m: Material, rot := Vector3.ZERO, shadow := true) -> MeshInstance3D:
@@ -453,6 +478,9 @@ func make_plane(parent: Node3D) -> Node3D:
 	box(plane_tail, Vector3(-6.15, 2.62, 0), Vector3(1.05, 0.55, 0.22), MAT["plane_body"], Vector3(0, 0, 17))
 	for side2 in [-1.0, 1.0]:
 		box(plane_tail, Vector3(-6.05, 0.28, side2 * 1.55), Vector3(1.35, 0.15, 3.3), MAT["plane_wing"], Vector3(side2 * -3.0, side2 * 15.0, 0))
+	for side3 in [-1.0, 1.0]:
+		box(plane_wing, Vector3(0.62, -0.10, side3 * 3.35), Vector3(0.30, 0.20, 6.9), MAT["steel"], Vector3(side3 * -4.5, side3 * 17.0, 0), false)
+	box(g, Vector3(0.4, 0.60, 0), Vector3(9.2, 0.10, 0.55), std(Color(0.80, 0.84, 0.88), 0.35, 0.4), Vector3.ZERO, false)
 	# nav lights / beacon / strobe
 	sph(g, Vector3(-2.0, 0.30, 7.05), Vector3(0.24, 0.24, 0.24), MAT["nav_red"])
 	sph(g, Vector3(-2.0, 0.30, -7.05), Vector3(0.24, 0.24, 0.24), MAT["nav_green"])
@@ -468,7 +496,7 @@ func searchlight(parent: Node3D, pos: Vector3, target: Vector3) -> void:
 	box(g, Vector3(0, 0.35, 0), Vector3(0.9, 0.7, 0.9), MAT["olive"])
 	cyl(g, Vector3(0, 0.95, 0), 0.42, 0.55, MAT["steel"], Vector3(55, 0, 0), 18, 0.34)
 	sph(g, Vector3(0, 1.12, 0.22), Vector3(0.40, 0.40, 0.22), MAT["bulb"])
-	var cone := cyl(parent, Vector3.ZERO, 0.30, 11.0, alpha_mat(Color(1.0, 0.92, 0.70, 0.045)), Vector3.ZERO, 20, 1.45)
+	var cone := cyl(parent, Vector3.ZERO, 0.30, 11.0, cone_mat(Color(1.0, 0.92, 0.70, 0.065)), Vector3.ZERO, 24, 1.45)
 	(cone.mesh as CylinderMesh).cap_top = false
 	(cone.mesh as CylinderMesh).cap_bottom = false
 	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -511,9 +539,17 @@ func jp_house(parent: Node3D, pos: Vector3, w: float, h: float, rot_y: float, wa
 	box(g, Vector3(0, h * 0.5, 0), Vector3(w, h, w * 0.85), wall)
 	box(g, Vector3(-w * 0.28, h + w * 0.16, 0), Vector3(w * 0.72, 0.14, w * 1.02), MAT["tile_roof"], Vector3(0, 0, 30))
 	box(g, Vector3(w * 0.28, h + w * 0.16, 0), Vector3(w * 0.72, 0.14, w * 1.02), MAT["tile_roof"], Vector3(0, 0, -30))
+	box(g, Vector3(0, 0.14, 0), Vector3(w + 0.16, 0.28, w * 0.92), MAT["stone"], Vector3.ZERO, false)
+	box(g, Vector3(0, h + w * 0.30, 0), Vector3(0.16, 0.14, w * 1.04), MAT["planks_dark"], Vector3.ZERO, false)
+	box(g, Vector3(0, h * 0.80, w * 0.47), Vector3(w * 0.92, 0.07, 0.34), MAT["tile_roof"], Vector3(18, 0, 0), false)
 	box(g, Vector3(0, h * 0.42, w * 0.44), Vector3(w * 0.34, h * 0.62, 0.06), MAT["door"], Vector3.ZERO, false)
 	for wx in [-w * 0.30, w * 0.30]:
 		box(g, Vector3(wx, h * 0.62, w * 0.44), Vector3(w * 0.26, h * 0.34, 0.05), MAT["window_warm"], Vector3.ZERO, false)
+		box(g, Vector3(wx - w * 0.20, h * 0.62, w * 0.45), Vector3(w * 0.11, h * 0.38, 0.04), MAT["planks_dark"], Vector3.ZERO, false)
+		box(g, Vector3(wx + w * 0.20, h * 0.62, w * 0.45), Vector3(w * 0.11, h * 0.38, 0.04), MAT["planks_dark"], Vector3.ZERO, false)
+		box(g, Vector3(wx, h * 0.30, w * 0.445), Vector3(w * 0.20, h * 0.30, 0.02), alpha_mat(Color(0.16, 0.14, 0.11, 0.34)), Vector3.ZERO, false)
+	beam(g, Vector3(-w * 0.52, h + w * 0.05, w * 0.52), Vector3(w * 0.52, h + w * 0.05, w * 0.52), 0.035, MAT["steel"], 7)
+	cyl(g, Vector3(w * 0.50, h * 0.5, w * 0.52), 0.035, h, MAT["steel"], Vector3.ZERO, 7)
 
 func mushroom(parent: Node3D, pos: Vector3, scale_f: float, mat: Material) -> Node3D:
 	# layered soft-alpha stem + rolling cap (director: smoke, not a lollipop)
@@ -534,6 +570,11 @@ func mushroom(parent: Node3D, pos: Vector3, scale_f: float, mat: Material) -> No
 	sph(g, Vector3(-0.35, 3.2, -1.2), Vector3(2.0, 1.15, 2.0), mat)
 	sph(g, Vector3(0, 4.30, 0), Vector3(2.55, 1.5, 2.55), mat)
 	sph(g, Vector3(0.55, 4.05, 0.4), Vector3(1.7, 1.1, 1.7), mat)
+	var dark := alpha_mat(Color(0.22, 0.20, 0.20, 0.55))
+	for di in range(9):
+		var da := TAU * di / 9.0
+		sph(g, Vector3(cos(da) * 1.55, 3.35 + (di % 3) * 0.38, sin(da) * 1.55), Vector3(1.15, 0.85, 1.15), dark)
+		sph(g, Vector3(cos(da + 0.4) * 0.55, 1.1 + (di % 4) * 0.55, sin(da + 0.4) * 0.55), Vector3(0.75, 1.0, 0.75), dark)
 	var under := cyl(g, Vector3(0, 3.02, 0), 1.75, 0.34, mat, Vector3.ZERO, 20, 1.95)
 	under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.scale = Vector3.ONE * scale_f
@@ -544,7 +585,7 @@ func build_city(parent: Node3D) -> void:
 	city_group.position = Vector3(-31, 0, -13)
 	city_group.rotation_degrees.y = 18
 	parent.add_child(city_group)
-	box(city_group, Vector3(0, 0.01, -3.0), Vector3(42, 0.04, 40), std(Color(0.47, 0.44, 0.35), 0.98), Vector3.ZERO, false)
+	box(city_group, Vector3(0, 0.01, -3.0), Vector3(42, 0.04, 40), pbr("aerial_sand", Vector2(18, 14), Color(0.52, 0.46, 0.34)), Vector3.ZERO, false)
 	# river with bridge in front of city
 	var river := box(city_group, Vector3(0, 0.04, 5.2), Vector3(30, 0.08, 3.6), MAT["river"], Vector3.ZERO, false)
 	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -571,7 +612,7 @@ func build_city(parent: Node3D) -> void:
 			continue
 		if row >= 3 and i % 3 == 0:
 			# real model houses in the back rows, varied scale/turn, muted warm tint
-			load_model(city_group, "quaternius_house/quaternius_house.glb", Vector3(hx, 0, hz), hashf(i, 116) * 24.0 - 12.0, 0.52 + hashf(i, 117) * 0.30, Color(0.82, 0.74, 0.66), 0.85)
+			load_model(city_group, "quaternius_house/quaternius_house.glb", Vector3(hx, 0, hz), hashf(i, 116) * 24.0 - 12.0, 0.52 + hashf(i, 117) * 0.30, Color(0.74, 0.66, 0.58), 0.9)
 		else:
 			jp_house(city_group, Vector3(hx, 0, hz), 1.75 + hashf(i, 113) * 0.55, 1.45 + hashf(i, 114) * 1.15, hashf(i, 115) * 10.0 - 5.0, walls[i % 3])
 	# taller city blocks behind the wooden houses (dense skyline, lit windows)
@@ -580,9 +621,12 @@ func build_city(parent: Node3D) -> void:
 		var bz := -13.5 - (i / 10) * 3.4
 		var bh := 3.2 + hashf(i, 122) * 3.6
 		if i % 4 == 1:
-			load_model(city_group, "quaternius_town_house/quaternius_town_house.glb", Vector3(bx, 0, bz), hashf(i, 124) * 16.0 - 8.0, 0.42 + hashf(i, 125) * 0.22, Color(0.78, 0.74, 0.70), 0.85)
+			load_model(city_group, "quaternius_town_house/quaternius_town_house.glb", Vector3(bx, 0, bz), hashf(i, 124) * 16.0 - 8.0, 0.42 + hashf(i, 125) * 0.22, Color(0.70, 0.66, 0.62), 0.9)
 			continue
 		box(city_group, Vector3(bx, bh * 0.5, bz), Vector3(2.2 + hashf(i, 123), bh, 2.0), MAT["stone"] if i % 3 else MAT["canvas_wall"])
+		box(city_group, Vector3(bx, bh + 0.14, bz), Vector3(2.45 + hashf(i, 123), 0.28, 2.25), MAT["tile_roof"], Vector3.ZERO, false)
+		if i % 3 == 0:
+			cyl(city_group, Vector3(bx + 0.6, bh + 0.75, bz - 0.4), 0.42, 0.95, MAT["planks_dark"], Vector3.ZERO, 12)
 		for wy in range(int(bh / 0.9)):
 			for wx in [-0.55, 0.05, 0.65]:
 				if hashf(i * 7 + wy, int(wx * 10.0) + 40) > 0.45:
@@ -643,18 +687,21 @@ func build_city(parent: Node3D) -> void:
 		sun.omni_attenuation = 0.55
 		city_group.add_child(sun)
 		city_suns.append(sun)
-	sun_disc_mat = emissive(Color(1.0, 0.90, 0.66), 0.12)
-	sph(city_group, Vector3(4.0, 13.0, -22.0), Vector3(2.7, 2.7, 0.8), sun_disc_mat)
+	sun_disc_mat = emissive(Color(1.0, 0.86, 0.58), 0.12)
+	var sun_glow := sph(city_group, Vector3(7.5, 15.5, -24.0), Vector3(7.5, 7.5, 1.0), alpha_mat(Color(1.0, 0.82, 0.52, 0.20)))
+	sun_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in range(7):
 		var hx2 := -18.0 + i * 6.0
 		sph(city_group, Vector3(hx2, 1.2, -21.0 - hashf(i, 131) * 3.0), Vector3(11.0, 5.5 + hashf(i, 132) * 2.5, 5.0), std(Color(0.36, 0.48, 0.40), 0.98))
 	for i in range(9):
 		var cx2 := -12.0 + i * 3.1
 		cyl(city_group, Vector3(cx2, 1.1, 2.9), 0.09, 2.2, MAT["bark"], Vector3(0, 0, 4), 8)
-		for ci in range(5):
-			var co := Vector3((hashf(i * 5 + ci, 141) - 0.5) * 1.3, 2.55 + hashf(i * 5 + ci, 142) * 0.75, 2.9 + (hashf(i * 5 + ci, 143) - 0.5) * 0.8)
-			var cs := 0.85 + hashf(i * 5 + ci, 144) * 0.75
-			sph(city_group, Vector3(cx2, 0, 0) + co, Vector3(cs * 1.25, cs * 0.85, cs * 1.25), std(Color(0.85, 0.50, 0.58) if ci % 2 else Color(0.92, 0.62, 0.68), 0.95))
+		beam(city_group, Vector3(cx2, 1.9, 2.9), Vector3(cx2 - 0.7, 2.9, 2.75), 0.05, MAT["bark"], 6)
+		beam(city_group, Vector3(cx2, 2.0, 2.9), Vector3(cx2 + 0.75, 3.05, 3.05), 0.05, MAT["bark"], 6)
+		for ci in range(16):
+			var co := Vector3((hashf(i * 16 + ci, 141) - 0.5) * 1.9, 2.45 + hashf(i * 16 + ci, 142) * 1.05, 2.9 + (hashf(i * 16 + ci, 143) - 0.5) * 1.1)
+			var cs := 0.34 + hashf(i * 16 + ci, 144) * 0.42
+			sph(city_group, Vector3(cx2, 0, 0) + co, Vector3(cs * 1.3, cs * 0.8, cs * 1.3), std(Color(0.78, 0.46, 0.54) if ci % 3 else Color(0.55, 0.42, 0.38), 0.97))
 	# torii gate on river bank
 	var torii := Node3D.new()
 	torii.position = Vector3(0.6, 0, 3.1)
@@ -665,6 +712,10 @@ func build_city(parent: Node3D) -> void:
 	box(torii, Vector3(0, 2.45, 0), Vector3(2.3, 0.18, 0.24), MAT["red_stamp"])
 	for i in range(7):
 		jp_house(city_group, Vector3(-13.5 + i * 4.4, 0, 10.6 + hashf(i, 151) * 1.2), 2.5, 1.9, hashf(i, 152) * 14.0 - 7.0, walls[i % 3])
+	for i in range(12):
+		var fx := -20.0 + i * 3.8
+		var fh := 5.0 + hashf(i, 301) * 5.5
+		box(city_group, Vector3(fx, fh * 0.5, -19.5 - hashf(i, 302) * 3.0), Vector3(3.0, fh, 2.6), std(Color(0.55, 0.58, 0.62), 0.98), Vector3.ZERO, false)
 	cloud_small = mushroom(city_group, Vector3(2.6, 0.4, -8.0), 0.55, MAT["cloud_smoke"])
 	cloud_big = mushroom(city_group, Vector3(3.6, 0.2, -13.0), 0.2, MAT["cloud_big"])
 	cloud_small.visible = false
@@ -714,17 +765,17 @@ func _ready() -> void:
 	MAT["canvas_olive"] = pbr("denim_fabric", Vector2(3, 2), Color(0.42, 0.46, 0.32))
 	MAT["tire"] = std(Color(0.08, 0.08, 0.09), 0.95)
 	MAT["hub"] = std(Color(0.45, 0.46, 0.42), 0.5, 0.6)
-	MAT["glass"] = std(Color(0.35, 0.48, 0.58), 0.18, 0.4)
+	MAT["glass"] = std(Color(0.22, 0.34, 0.46), 0.06, 0.85)
 	MAT["steel"] = std(Color(0.55, 0.58, 0.60), 0.38, 0.8)
 	MAT["silo"] = std(Color(0.62, 0.64, 0.63), 0.55, 0.55)
 	MAT["silo_top"] = std(Color(0.48, 0.50, 0.50), 0.6, 0.5)
-	MAT["bomb_body"] = std(Color(0.46, 0.50, 0.41), 0.36, 0.55)
+	MAT["bomb_body"] = tex_mat("res://assets/gen/gen_bomb.jpg", 0.42, 0.55, Vector2(2, 1))
 	MAT["bomb_band"] = std(Color(0.78, 0.62, 0.20), 0.45, 0.4)
 	MAT["bomb_fin"] = std(Color(0.36, 0.40, 0.33), 0.5, 0.5)
-	MAT["chute"] = std(Color(0.93, 0.88, 0.76), 0.92)
-	MAT["chute2"] = std(Color(0.78, 0.52, 0.36), 0.94)
-	MAT["plane_body"] = std(Color(0.74, 0.78, 0.81), 0.42, 0.32)
-	MAT["plane_wing"] = std(Color(0.66, 0.70, 0.73), 0.5, 0.28)
+	MAT["chute"] = tex_mat("res://assets/gen/gen_canvas.jpg", 0.94, 0.0, Vector2(5, 2), Color(1.08, 1.05, 0.92))
+	MAT["chute2"] = tex_mat("res://assets/gen/gen_canvas.jpg", 0.96, 0.0, Vector2(5, 2), Color(0.82, 0.84, 0.70))
+	MAT["plane_body"] = tex_mat("res://assets/gen/gen_aircraft.jpg", 0.85, 0.55, Vector2(3, 1), Color(0.92, 0.95, 1.0), "res://assets/gen/gen_aircraft_rough.png")
+	MAT["plane_wing"] = tex_mat("res://assets/gen/gen_aircraft.jpg", 0.9, 0.5, Vector2(2, 2), Color(0.82, 0.86, 0.92), "res://assets/gen/gen_aircraft_rough.png")
 	MAT["window_warm"] = emissive(Color(1.0, 0.72, 0.38), 0.68)
 	MAT["window_dim"] = emissive(Color(0.85, 0.62, 0.34), 0.35)
 	MAT["bulb"] = emissive(Color(1.0, 0.86, 0.58), 0.60)
@@ -740,14 +791,16 @@ func _ready() -> void:
 	MAT["safe_green"] = emissive(Color(0.25, 0.85, 0.42), 0.9)
 	arm_mat = emissive(Color(0.9, 0.22, 0.16), 0.45)
 	MAT["arm_red"] = arm_mat
-	MAT["tile_roof"] = pbr("roof_slates_02", Vector2(2, 1.5), Color(0.42, 0.44, 0.50))
-	MAT["canvas_wall"] = pbr("yellow_plaster", Vector2(2, 1.2), Color(0.85, 0.80, 0.68))
-	MAT["stone"] = pbr("sandstone_blocks_08", Vector2(2, 1.2), Color(0.72, 0.70, 0.64))
+	MAT["tile_roof"] = pbr("roof_slates_02", Vector2(2.6, 1.8), Color(0.34, 0.38, 0.46))
+	MAT["canvas_wall"] = pbr("yellow_plaster", Vector2(2.4, 1.4), Color(0.78, 0.68, 0.52))
+	MAT["stone"] = pbr("sandstone_blocks_08", Vector2(2.6, 1.6), Color(0.66, 0.62, 0.55))
 	MAT["dome_top"] = std(Color(0.30, 0.48, 0.44), 0.5, 0.45)
 	MAT["river"] = std(Color(0.14, 0.26, 0.40), 0.05, 0.92)
 	MAT["lantern_warm"] = emissive(Color(1.0, 0.66, 0.34), 0.9)
-	MAT["cloud_smoke"] = alpha_mat(Color(0.66, 0.62, 0.58, 0.62))
-	MAT["cloud_big"] = alpha_mat(Color(0.34, 0.31, 0.32, 0.78))
+	MAT["cloud_smoke"] = alpha_mat(Color(0.58, 0.54, 0.50, 0.66))
+	MAT["cloud_big"] = alpha_mat(Color(0.30, 0.28, 0.29, 0.82))
+	MAT["wet_mud"] = std(Color(0.23, 0.18, 0.13), 0.52, 0.02)
+	MAT["mud_dark"] = std(Color(0.13, 0.10, 0.08), 0.32, 0.05)
 
 	# ---- soft night environment (readable, calm) ----
 	var we := WorldEnvironment.new()
@@ -827,6 +880,35 @@ func _ready() -> void:
 	var root := Node3D.new()
 	add_child(root)
 
+	# Hiroshima daylight HDRI sky dome (CC0 qwantani_morning_puresky):
+	# equirect panorama on an inside-out sphere over the city, alpha-crossfaded
+	# from the NC night HDRI during the comparison insert and back on return.
+	if ResourceLoader.exists("res://assets/qwantani_morning_puresky_1k.hdr"):
+		var dome_sh := Shader.new()
+		dome_sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, depth_draw_never, cull_front, fog_disabled;\nuniform sampler2D pano : filter_linear_mipmap;\nuniform float fade = 0.0;\nvarying vec3 wp;\nvoid vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }\nvoid fragment() { vec3 dir = normalize(wp - vec3(-31.0, 2.0, -13.0)); dir.y = dir.y * 0.38 + 0.10; dir = normalize(dir); vec2 uv = vec2(atan(dir.x, dir.z) / 6.28318 + 0.05, acos(clamp(dir.y, -1.0, 1.0)) / 3.14159); vec3 col = texture(pano, uv).rgb; ALBEDO = col * 0.30; ALPHA = fade; }"
+		day_dome_mat = ShaderMaterial.new()
+		day_dome_mat.shader = dome_sh
+		day_dome_mat.set_shader_parameter("pano", load("res://assets/qwantani_morning_puresky_1k.hdr"))
+		day_dome_mat.set_shader_parameter("fade", 0.0)
+		var dome_mi := MeshInstance3D.new()
+		var dome_mesh := SphereMesh.new()
+		dome_mesh.radius = 58.0
+		dome_mesh.height = 116.0
+		dome_mesh.radial_segments = 48
+		dome_mesh.rings = 24
+		dome_mesh.material = day_dome_mat
+		dome_mi.mesh = dome_mesh
+		dome_mi.position = Vector3(-31, 2.0, -13)
+		dome_mi.rotation_degrees.y = 72.0
+		dome_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(dome_mi)
+		var city_probe := ReflectionProbe.new()
+		city_probe.position = Vector3(-31, 5.0, -10)
+		city_probe.size = Vector3(36, 18, 36)
+		city_probe.intensity = 0.5
+		city_probe.max_distance = 55.0
+		add_child(city_probe)
+
 	# ground + road + puddles
 	box(root, Vector3(6, -0.26, -4), Vector3(150, 0.5, 90), MAT["ground"], Vector3.ZERO, false)
 	box(root, Vector3(4, 0.015, 6.5), Vector3(90, 0.05, 3.4), MAT["road"], Vector3(0, -4, 0), false)
@@ -886,7 +968,7 @@ func _ready() -> void:
 	beam(root, Vector3(14.6, 4.7, 4.2), Vector3(16.1, 5.15, 3.7), 0.04, MAT["bark"], 6)
 
 	# farmhouse: quaternius house + warm emissive windows + porch lamp pool
-	var farm := load_model(root, "quaternius_house/quaternius_house.glb", Vector3(-11.5, 0, -14.5), 14.0, 1.72, Color(0.80, 0.74, 0.68), 0.9)
+	var farm := load_model(root, "quaternius_house/quaternius_house.glb", Vector3(-11.5, 0, -14.5), 14.0, 1.72, Color(0.72, 0.67, 0.60), 0.92)
 	for wx2 in [-1.05, 0.0, 1.05]:
 		box(farm, Vector3(wx2, 0.95, 1.58), Vector3(0.52, 0.72, 0.05), MAT["window_warm"], Vector3.ZERO, false)
 		box(farm, Vector3(wx2, 0.95, 1.62), Vector3(0.58, 0.06, 0.04), MAT["trim"], Vector3.ZERO, false)
@@ -900,13 +982,13 @@ func _ready() -> void:
 	farm_lamp.omni_range = 8.0
 	root.add_child(farm_lamp)
 	# big barn model + silo
-	load_model(root, "quaternius_big_barn/quaternius_big_barn.glb", Vector3(25.0, 0, -25.0), -12.0, 0.92, Color(0.78, 0.70, 0.68), 0.92)
+	load_model(root, "quaternius_big_barn/quaternius_big_barn.glb", Vector3(25.0, 0, -25.0), -12.0, 0.92, Color(0.68, 0.60, 0.57), 0.94)
 	cyl(root, Vector3(30.6, 3.4, -26.2), 1.25, 6.8, MAT["silo"], Vector3.ZERO, 20)
 	sph(root, Vector3(30.6, 6.85, -26.2), Vector3(2.55, 1.5, 2.55), MAT["silo_top"])
 	build_city(root)
 	# military trucks: armored + cargo, olive-desaturated, headlight pools
-	var tk1 := load_model(root, "quaternius_truck_armored/quaternius_truck_armored.glb", Vector3(-7.6, 0, -3.6), 68.0, 0.95, Color(0.52, 0.60, 0.42), 0.8)
-	var tk2 := load_model(root, "quaternius_truck/quaternius_truck.glb", Vector3(9.8, 0, -4.6), 112.0, 0.95, Color(0.52, 0.60, 0.42), 0.8)
+	var tk1 := load_model(root, "quaternius_truck_armored/quaternius_truck_armored.glb", Vector3(-7.6, 0, -3.6), 68.0, 0.95, Color(0.44, 0.51, 0.37), 0.85)
+	var tk2 := load_model(root, "quaternius_truck/quaternius_truck.glb", Vector3(9.8, 0, -4.6), 112.0, 0.95, Color(0.44, 0.51, 0.37), 0.85)
 	for tk in [tk1, tk2]:
 		for hx3 in [-0.72, 0.72]:
 			sph(tk, Vector3(hx3, 0.92, 2.62), Vector3(0.30, 0.30, 0.16), MAT["bulb"])
@@ -989,6 +1071,14 @@ func _ready() -> void:
 		var ft := sph(root, Vector3(-30, 13, -16), Vector3.ONE * 0.6, alpha_mat(Color(1.0, 0.50, 0.18, 0.42)))
 		ft.visible = false
 		fire_trail.append(ft)
+	for i in range(22):
+		var st2 := sph(root, Vector3(-30, 13, -16), Vector3.ONE * 0.8, alpha_mat(Color(0.32, 0.31, 0.32, 0.52)))
+		st2.visible = false
+		smoke_trail.append(st2)
+	for i in range(4):
+		var ef := sph(root, Vector3(0, 12, -14), Vector3.ONE * 0.5, emissive(Color(1.0, 0.55, 0.20), 1.5))
+		ef.visible = false
+		engine_fire.append(ef)
 	fire_light = OmniLight3D.new()
 	fire_light.position = Vector3(-19, 1.4, -4.2)
 	fire_light.light_color = Color(1.0, 0.55, 0.28)
@@ -999,17 +1089,27 @@ func _ready() -> void:
 		sph(root, Vector3(-19.6 + hashf(i, 25) * 1.6, 0.55 + hashf(i, 26) * 0.7, -4.6 + hashf(i, 27) * 0.9), Vector3(0.5, 0.85, 0.5), emissive(Color(1.0, 0.52, 0.20), 0.85))
 
 	# crater + bomb2 (right zone x=17)
-	var crater := cyl(root, Vector3(17, 0.06, -1.5), 2.6, 0.14, MAT["mud"], Vector3.ZERO, 30)
-	crater.scale = Vector3(1.25, 1, 0.9)
-	crater.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in range(22):
-		var ang := TAU * i / 22.0
-		var rr := 2.7 + hashf(i, 31) * 0.7
-		var s := 0.35 + hashf(i, 32) * 0.55
-		sph(root, Vector3(17 + cos(ang) * rr * 1.2, s * 0.20, -1.5 + sin(ang) * rr * 0.85), Vector3(s * 1.9, s * 0.55, s * 1.6), MAT["mud"], Vector3(0, hashf(i, 33) * 90.0, 0))
+	# dug-in crater: dark wet bowl, raised rim clods, inner mud layers, puddles
+	var bowl := cyl(root, Vector3(17, 0.16, -1.5), 0.85, 0.62, MAT["mud_dark"], Vector3.ZERO, 30, 2.75)
+	bowl.scale = Vector3(1.28, 1, 0.92)
+	bowl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var wet := cyl(root, Vector3(17, 0.30, -1.5), 1.55, 0.16, MAT["wet_mud"], Vector3.ZERO, 30, 2.15)
+	wet.scale = Vector3(1.28, 1, 0.92)
+	wet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ring in range(3):
+		var rr0 := 2.55 + ring * 0.55
+		for i in range(26):
+			var ang := TAU * i / 26.0 + ring * 0.35
+			var rr := rr0 + hashf(i + ring * 40, 31) * 0.45
+			var s := (0.42 + hashf(i + ring * 40, 32) * 0.62) * (1.0 - ring * 0.22)
+			sph(root, Vector3(17 + cos(ang) * rr * 1.22, s * (0.34 - ring * 0.08), -1.5 + sin(ang) * rr * 0.88), Vector3(s * 2.1, s * 0.42, s * 1.8), MAT["wet_mud"] if ring < 2 else MAT["mud_dark"], Vector3(hashf(i, 34) * 24.0, hashf(i, 33) * 90.0, 0))
+	for pp2 in [Vector3(15.9, 0.40, -0.6), Vector3(18.3, 0.38, -2.5), Vector3(17.4, 0.36, -0.2)]:
+		var cp := cyl(root, pp2, 0.55, 0.025, MAT["puddle"], Vector3.ZERO, 22)
+		cp.scale = Vector3(1.7, 1, 0.85)
+		cp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bomb2 = make_bomb(root, 1.18)
-	bomb2.position = Vector3(17, 0.78, -1.5)
-	bomb2.rotation_degrees = Vector3(18, 24, 68)
+	bomb2.position = Vector3(17, 0.62, -1.5)
+	bomb2.rotation_degrees = Vector3(18, 24, 57)
 	# no-dig fence + sign board around crater
 	fence_run(root, Vector3(12.8, 0, 2.7), Vector3(21.2, 0, 2.7))
 	fence_run(root, Vector3(12.8, 0, 1.9), Vector3(12.8, 0, -4.6))
@@ -1030,6 +1130,26 @@ func _ready() -> void:
 	root.add_child(doc)
 	box(doc, Vector3(0, 2.5, -2.2), Vector3(7.5, 5.0, 0.35), MAT["house_wall"])
 	box(doc, Vector3(0, 5.15, -0.6), Vector3(8.0, 0.22, 4.2), MAT["roof"], Vector3(7, 0, 0))
+	box(doc, Vector3(-3.85, 2.5, -0.4), Vector3(0.32, 5.0, 4.4), MAT["house_wall"])
+	box(doc, Vector3(3.85, 2.5, -0.4), Vector3(0.32, 5.0, 4.4), MAT["house_wall"])
+	box(doc, Vector3(0, 0.06, -0.3), Vector3(7.6, 0.12, 4.6), MAT["planks_dark"], Vector3.ZERO, false)
+	for bx2 in [-2.6, 0.0, 2.6]:
+		box(doc, Vector3(bx2, 4.92, -0.5), Vector3(0.22, 0.30, 4.3), MAT["planks_dark"], Vector3.ZERO, false)
+	# shelves with archive boxes + books on right wall
+	for sh_y in [1.7, 2.55, 3.4]:
+		box(doc, Vector3(3.55, sh_y, -1.1), Vector3(0.55, 0.09, 2.6), MAT["planks_dark"], Vector3.ZERO, false)
+		for bi2 in range(5):
+			box(doc, Vector3(3.55, sh_y + 0.34, -2.15 + bi2 * 0.52), Vector3(0.42, 0.58, 0.40), MAT["canvas_wall"] if bi2 % 2 else MAT["planks"], Vector3.ZERO, false)
+	# chair + desk props (phone, mug, book stack)
+	box(doc, Vector3(-1.85, 0.62, 1.35), Vector3(0.95, 0.12, 0.9), MAT["planks_dark"])
+	box(doc, Vector3(-1.85, 1.35, 1.75), Vector3(0.95, 1.35, 0.12), MAT["planks_dark"])
+	for lx2 in [-2.22, -1.48]:
+		for lz2 in [1.05, 1.65]:
+			box(doc, Vector3(lx2, 0.30, lz2), Vector3(0.10, 0.60, 0.10), MAT["pole"])
+	box(doc, Vector3(-1.35, 1.10, 0.15), Vector3(0.62, 0.20, 0.85), MAT["tire"], Vector3(0, 18, 0), false)
+	cyl(doc, Vector3(1.15, 1.14, 0.75), 0.13, 0.26, MAT["paper"], Vector3.ZERO, 14)
+	for bi3 in range(3):
+		box(doc, Vector3(-1.55, 1.08 + bi3 * 0.13, -0.45), Vector3(0.85 - bi3 * 0.1, 0.12, 1.1 - bi3 * 0.12), MAT["planks_dark"] if bi3 % 2 else MAT["red_stamp"], Vector3(0, bi3 * 7.0, 0), false)
 	for sx in [-3.4, 3.4]:
 		cyl(doc, Vector3(sx, 2.45, 1.2), 0.09, 4.9, MAT["pole"], Vector3.ZERO, 9)
 	for i in range(3):
@@ -1176,7 +1296,7 @@ func _ready() -> void:
 		pages.append(pg)
 	# soldiers: flashlight cones, dust motes, dropped canteen + compass, bootprints
 	for fc in [[-1.5, 1.15, 1.0], [-0.95, 1.1, 2.65]]:
-		var cone2 := cyl(root, Vector3.ZERO, 0.05, 4.6, alpha_mat(Color(1.0, 0.88, 0.62, 0.07)), Vector3.ZERO, 16, 0.85)
+		var cone2 := cyl(root, Vector3.ZERO, 0.05, 4.6, cone_mat(Color(1.0, 0.88, 0.62, 0.15)), Vector3.ZERO, 20, 0.85)
 		(cone2.mesh as CylinderMesh).cap_top = false
 		(cone2.mesh as CylinderMesh).cap_bottom = false
 		cone2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1244,7 +1364,7 @@ const CAM_KEYS := [
 	[18.8, Vector3(-16.6, 9.8, 7.8), Vector3(-30.7, 4.4, -15.0), 54.0],
 	[19.25, Vector3(-17.6, 9.2, 6.4), Vector3(-30.6, 4.8, -15.0), 54.0],
 	[20.15, Vector3(-7.5, 4.6, 8.6), Vector3(-1.2, 6.6, -2.0), 54.0],
-	[20.9, Vector3(-4.4, 3.4, 9.0), Vector3(-0.7, 5.7, -1.4), 54.0],
+	[20.9, Vector3(-4.9, 3.6, 10.6), Vector3(-1.3, 5.8, -1.6), 54.0],
 	[22.2, Vector3(-2.8, 2.1, 9.4), Vector3(0.1, 3.1, -0.8), 54.0],
 	[23.6, Vector3(2.2, 1.9, 9.6), Vector3(-0.5, 2.5, -0.6), 54.0],
 	[25.2, Vector3(4.4, 1.75, 7.6), Vector3(-0.4, 2.25, -0.5), 52.0],
@@ -1252,7 +1372,7 @@ const CAM_KEYS := [
 	[28.4, Vector3(0.6, 3.1, 3.6), Vector3(0.55, 3.55, -0.7), 44.0],
 	[29.8, Vector3(6.5, 3.4, 7.5), Vector3(13.0, 5.0, -3.0), 54.0],
 	[30.9, Vector3(11.5, 4.0, 7.0), Vector3(17.0, 4.5, -1.5), 52.0],
-	[32.4, Vector3(13.4, 3.4, 7.0), Vector3(17.0, 0.7, -1.5), 50.0],
+	[32.4, Vector3(12.9, 3.6, 8.2), Vector3(17.0, 0.7, -1.5), 50.0],
 	[34.0, Vector3(14.8, 2.8, 6.0), Vector3(17.0, 0.8, -1.5), 48.0],
 	[35.6, Vector3(19.6, 2.0, 5.2), Vector3(17.0, 1.0, -0.6), 50.0],
 	[37.6, Vector3(22.5, 2.6, 6.5), Vector3(26.0, 1.8, -3.0), 52.0],
@@ -1323,7 +1443,7 @@ func _update(time: float) -> void:
 	day_u = day_u * day_u * (3.0 - 2.0 * day_u)
 	var cloud_dim := 1.0 - 0.45 * clamp01((time - EV["x250"]) / maxf(EV["hiroshima"] - EV["x250"], 0.1)) * day_u
 	if env_ref:
-		env_ref.ambient_light_energy = lerpf(0.95, 1.72, day_u * cloud_dim)
+		env_ref.ambient_light_energy = lerpf(0.95, 1.32, day_u * cloud_dim)
 		env_ref.background_energy_multiplier = lerpf(0.34, 0.98, day_u)
 		env_ref.fog_light_color = Color(0.16, 0.22, 0.36).lerp(Color(0.60, 0.68, 0.80), day_u)
 		env_ref.adjustment_saturation = lerpf(1.06, 1.14, day_u)
@@ -1331,9 +1451,15 @@ func _update(time: float) -> void:
 		moon_light.light_energy = lerpf(0.74, 1.25, day_u * cloud_dim)
 		moon_light.light_color = Color(0.72, 0.82, 1.0).lerp(Color(1.0, 0.92, 0.78), day_u)
 	for sun2 in city_suns:
-		(sun2 as OmniLight3D).light_energy = lerpf(0.22, 1.75, day_u) * cloud_dim
+		(sun2 as OmniLight3D).light_energy = lerpf(0.22, 1.05, day_u) * cloud_dim
 	if sun_disc_mat:
 		sun_disc_mat.emission_energy_multiplier = lerpf(0.10, 0.85, day_u) * cloud_dim
+	if day_dome_mat:
+		day_dome_mat.set_shader_parameter("fade", day_u * 0.98)
+	if env_ref:
+		env_ref.fog_density = lerpf(0.0016, 0.00045, day_u)
+		env_ref.tonemap_exposure = lerpf(0.92, 1.0, day_u)
+		env_ref.ambient_light_color = Color(0.42, 0.50, 0.68).lerp(Color(0.95, 0.84, 0.68), day_u)
 
 	# bomb1 sway; parachute-descent replay between parachute..caught
 	var sway := sin(time * 0.85) * 2.2
@@ -1428,6 +1554,21 @@ func _update(time: float) -> void:
 			ft2.position = plane.position + Vector3(-2.5 - back, -0.3 - back * 0.22 + sin(time * 7.0 + i) * 0.14, 0.4 + sin(i * 2.3) * 0.5)
 			var fs: float = (0.70 - float(i) * 0.035) * (0.7 + brk * 0.6)
 			ft2.scale = Vector3(fs, fs * 0.8, fs)
+	for i in range(smoke_trail.size()):
+		var stm: MeshInstance3D = smoke_trail[i]
+		stm.visible = plane.visible and brk > 0.02 and time < 15.6
+		if stm.visible:
+			var back2 := float(i) * 0.62
+			stm.position = plane.position + Vector3(-2.8 - back2, -0.15 - back2 * 0.30 + sin(time * 2.2 + i * 1.3) * 0.22, 0.7 + sin(i * 1.9) * 0.8 + back2 * 0.12)
+			var ssz: float = (0.75 + float(i) * 0.22) * (0.55 + brk * 0.85)
+			stm.scale = Vector3(ssz, ssz * 0.78, ssz)
+	for i in range(engine_fire.size()):
+		var ef2: MeshInstance3D = engine_fire[i]
+		ef2.visible = plane.visible and brk > 0.04 and time < 14.6
+		if ef2.visible:
+			ef2.position = plane.position + Vector3(0.4 - brk * 1.2, -0.55 - brk * 1.8, [-3.4, -1.6, 1.8, 3.6][i] + brk * 1.4)
+			var esz: float = 0.55 + sin(time * 19.0 + i * 2.4) * 0.18 + brk * 0.5
+			ef2.scale = Vector3(esz * 1.5, esz * 0.8, esz)
 	for i in range(sparks.size()):
 		var sk2: MeshInstance3D = sparks[i]
 		var sage: float = time - EV["breakup"] - hashf(i, 201) * 0.35
@@ -1450,12 +1591,12 @@ func _update(time: float) -> void:
 		bomb2.visible = true
 		var u2 := clamp01((time - EV["freefall"]) / maxf(EV["mud"] - EV["freefall"], 0.1))
 		var uu := u2 * u2
-		bomb2.position = Vector3(lerpf(14.8, 17.0, uu), lerpf(10.5, 0.78, uu), lerpf(-3.4, -1.5, uu))
-		bomb2.rotation_degrees = Vector3(18, 24, lerpf(-52.0, 68.0, uu))
+		bomb2.position = Vector3(lerpf(14.8, 17.0, uu), lerpf(10.5, 0.62, uu), lerpf(-3.4, -1.5, uu))
+		bomb2.rotation_degrees = Vector3(18, 24, lerpf(-52.0, 57.0, uu))
 	else:
 		bomb2.visible = true
-		bomb2.position = Vector3(17, 0.78, -1.5)
-		bomb2.rotation_degrees = Vector3(18, 24, 68)
+		bomb2.position = Vector3(17, 0.62, -1.5)
+		bomb2.rotation_degrees = Vector3(18, 24, 57)
 	for i in range(puffs.size()):
 		var pf: MeshInstance3D = puffs[i]
 		var age2: float = time - EV["mud"]
@@ -1529,24 +1670,24 @@ func _update(time: float) -> void:
 	# ---- soldiers (drawn 2.5D, grounded, no lip movement) ----
 	var hook_shock: bool = time < EV["date"]
 	place("s1", "soldier_shocked" if (hook_shock or (time > EV["discover"] and time < EV["second"])) else "soldier_point_up",
-		Vector3(-1.65, 0, 0.85), false, idle(time, 0.4), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 1.0, 1.08)
-	place("s2", "soldier_kneel_inspect" if time > EV["soldiers"] else "soldier_stand",
-		Vector3(1.55, 0, 0.75), true, idle(time, 1.7), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 1.0, 1.08)
+		Vector3(-1.35, 0, 0.85), false, idle(time, 0.4), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 1.04, 1.10)
+	place("s2", "soldier_kneel_inspect" if time > EV["soldiers"] else "soldier_shocked",
+		Vector3(1.85, 0, 0.55), true, idle(time, 1.7), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 0.92, 1.02)
 	# s3 walks in from truck during soldiers beat
 	var walk_u := clamp01((time - EV["soldiers"] + 1.6) / 3.4)
-	var s3x := lerpf(-5.4, -1.15, ease_out(walk_u))
+	var s3x := lerpf(-5.6, -2.25, ease_out(walk_u))
 	var s3pose := "soldier_stand"
 	if walk_u > 0.02 and walk_u < 0.98:
 		s3pose = "soldier_walk1" if int(walk_u * 14.0) % 2 == 0 else "soldier_walk2"
 	elif time > EV["discover"]:
 		s3pose = "soldier_shocked"
-	place("s3", s3pose, Vector3(s3x, 0, 2.55), false, absf(sin(walk_u * 22.0)) * 0.03 if walk_u < 0.98 else idle(time, 2.9),
-		1.0, time > EV["caught"] - 2.2 and (time < EV["second"] or time > EV["strongest"]))
+	place("s3", s3pose, Vector3(s3x, 0, 2.75), false, absf(sin(walk_u * 22.0)) * 0.03 if walk_u < 0.98 else idle(time, 2.9),
+		1.0, time > EV["caught"] - 2.2 and (time < EV["second"] or time > EV["strongest"]), 0.0, 0.97, 1.05)
 	# s4 guards crater, s5 at document desk, s6 wreckage observer
 	place("s4", "soldier_shocked" if (time > EV["mud"] and time < EV["mud"] + 2.2) else "soldier_stand",
-		Vector3(18.15, 0, 1.15), false, idle(time, 4.1), 1.0, time > EV["second"] - 1.0 and time < EV["years"] + 1.0, 0.0, 1.0, 1.08)
-	place("s5", "soldier_stand",
-		Vector3(26.05, 0, -0.75), false, idle(time, 5.3), 1.0, time > EV["years"] - 0.8 and time < EV["strongest"], 0.0, 1.0, 1.10)
+		Vector3(18.35, 0, 2.15), false, idle(time, 4.1), 1.0, time > EV["second"] - 1.0 and time < EV["years"] + 1.0, 0.0, 0.95, 1.06)
+	place("s5", "soldier_point_up" if time > EV["document"] else "soldier_stand",
+		Vector3(25.65, 0, 0.55), false, idle(time, 5.3), 1.0, time > EV["years"] - 0.8 and time < EV["strongest"], 2.0, 1.02, 1.12)
 	place("s6", "soldier_point_up", Vector3(-15.8, 0, -1.6), true, idle(time, 6.2), 1.0,
 		time > EV["date"] and time < EV["disaster"] + 0.8)
 
