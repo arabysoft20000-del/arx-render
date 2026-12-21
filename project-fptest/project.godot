@@ -1,0 +1,15 @@
+; Engine configuration file.
+config_version=5
+[application]
+config/name="ARX ForwardPlus Test"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.5")
+[display]
+window/size/viewport_width=720
+window/size/viewport_height=1280
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="forward_plus"
+environment/volumetric_fog/volume_size=128
+environment/volumetric_fog/volume_depth=64
+anti_aliasing/quality/msaa_3d=2
