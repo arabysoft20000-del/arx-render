@@ -1,0 +1,44 @@
+name: forwardplus-test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: forwardplus-test
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install lavapipe + xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan1 vulkan-tools xvfb ffmpeg unzip libxcursor1 libxinerama1 libxrandr2 libxi6
+          vulkaninfo --summary | grep -i -A2 deviceName || true
+      - name: Fetch Godot + assets
+        run: bash ci/fetch-assets.sh
+      - name: Import
+        run: .cache-arx/godot/Godot_v4.5.1-stable_linux.x86_64 --headless --import --path project-fptest
+      - name: Render 30 frames Forward+
+        timeout-minutes: 12
+        run: |
+          mkdir -p frames
+          T0=$(date +%s)
+          xvfb-run -a .cache-arx/godot/Godot_v4.5.1-stable_linux.x86_64 \
+            --path project-fptest --resolution 720x1280 \
+            --rendering-method forward_plus --rendering-driver vulkan \
+            --write-movie "$PWD/frames/frame.png" --fixed-fps 30 \
+            --quit-after 30 2>&1 | tee render.log
+          echo "RENDER_S=$(( $(date +%s) - T0 ))"
+          grep -i "vulkan\|lavapipe\|forward" render.log | head -5
+          ls frames/frame*.png | wc -l
+          ls -la --time-style=full-iso frames/ | head -35
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forwardplus-test
+          path: |
+            frames/
+            render.log
+          retention-days: 7
