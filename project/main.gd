@@ -325,9 +325,15 @@ func mega_building(parent: Node3D, pos: Vector3, rot_y: float, scl: float, varia
 	kit_piece(b, wl, 3, Vector3(4, 4, -5), 90.0, Vector3(1.43, 1.17, 1))
 	kit_piece(b, wl, 4, Vector3(4, 4, -5), 180.0, Vector3(2.3, 1.17, 1))
 	# mansard roof squashed to ~2.5m
-	tint_model(b, Color(0.88, 0.80, 0.70), 0.9)
-	for i in range(4):
-		tint_model(kit_piece(b, rf, 0 if (i == 1 and variant % 2 == 0) else 1, Vector3(-4 + i * 2, 7.5, 0.05), 0.0, Vector3(1, 0.45, 1)), Color(0.55, 0.48, 0.42), 0.92)
+	tint_model(b, Color(0.92, 0.84, 0.72), 0.9)
+	# FINAL ROUND: no European mansard — low kawara hip roof slabs + wide eaves (Japanese read)
+	box(b, Vector3(-2.1, 8.05, -2.4), Vector3(5.4, 0.28, 6.2), MAT["tile_roof"], Vector3(0, 0, 13))
+	box(b, Vector3(2.1, 8.05, -2.4), Vector3(5.4, 0.28, 6.2), MAT["tile_roof"], Vector3(0, 0, -13))
+	box(b, Vector3(0, 8.62, -2.4), Vector3(0.5, 0.32, 6.3), MAT["planks_dark"])
+	box(b, Vector3(0, 7.55, 0.55), Vector3(9.2, 0.16, 1.1), MAT["tile_roof"], Vector3(10, 0, 0), false)
+	for lx in [-3.4, -1.2, 1.2, 3.4]:
+		box(b, Vector3(lx, 2.1, 0.62), Vector3(0.16, 3.6, 0.10), MAT["planks_dark"], Vector3.ZERO, false)
+		box(b, Vector3(lx, 5.9, 0.62), Vector3(0.16, 3.4, 0.10), MAT["planks_dark"], Vector3.ZERO, false)
 
 func make_actor(parent: Node3D, key: String) -> void:
 	var s := Sprite3D.new()
@@ -802,8 +808,8 @@ func build_city(parent: Node3D) -> void:
 		beam(city_group, Vector3(cx2, 2.0, 2.9), Vector3(cx2 + 0.75, 3.05, 3.05), 0.05, MAT["bark"], 6)
 		for ci in range(26):
 			var co := Vector3((hashf(i * 16 + ci, 141) - 0.5) * 1.9, 2.45 + hashf(i * 16 + ci, 142) * 1.05, 2.9 + (hashf(i * 16 + ci, 143) - 0.5) * 1.1)
-			var cs := 0.20 + hashf(i * 26 + ci, 144) * 0.26
-			sph(city_group, Vector3(cx2, 0, 0) + co, Vector3(cs * 1.3, cs * 0.8, cs * 1.3), std(Color(0.72, 0.52, 0.56) if ci % 3 else Color(0.58, 0.48, 0.44), 0.97))
+			var cs := 0.13 + hashf(i * 26 + ci, 144) * 0.17
+			sph(city_group, Vector3(cx2, 0, 0) + co, Vector3(cs * 1.3, cs * 0.8, cs * 1.3), std(Color(0.78, 0.64, 0.64) if ci % 3 else Color(0.62, 0.58, 0.52), 0.97))
 	# torii gate on river bank
 	var torii := Node3D.new()
 	torii.position = Vector3(0.6, 0, 3.1)
@@ -823,8 +829,8 @@ func build_city(parent: Node3D) -> void:
 		var fx := -20.0 + i * 3.8
 		var fh := 5.0 + hashf(i, 301) * 5.5
 		box(city_group, Vector3(fx, fh * 0.5, -19.5 - hashf(i, 302) * 3.0), Vector3(3.0, fh, 2.6), std(Color(0.55, 0.58, 0.62), 0.98), Vector3.ZERO, false)
-	cloud_small = mushroom(city_group, Vector3(2.6, 0.4, -8.0), 0.55, MAT["cloud_smoke"])
-	cloud_big = mushroom(city_group, Vector3(3.6, 0.2, -13.0), 0.2, MAT["cloud_big"])
+	cloud_small = mushroom(city_group, Vector3(3.2, 0.4, -7.0), 0.55, MAT["cloud_smoke"])
+	cloud_big = mushroom(city_group, Vector3(4.2, 0.2, -10.5), 0.2, MAT["cloud_big"])
 	cloud_small.visible = false
 	cloud_big.visible = false
 
@@ -931,14 +937,14 @@ func _ready() -> void:
 	MAT["safe_green"] = emissive(Color(0.25, 0.85, 0.42), 0.9)
 	arm_mat = emissive(Color(0.9, 0.22, 0.16), 0.45)
 	MAT["arm_red"] = arm_mat
-	MAT["tile_roof"] = pbr("roof_slates_02", Vector2(2.6, 1.8), Color(0.34, 0.38, 0.46))
+	MAT["tile_roof"] = pbr("roof_slates_02", Vector2(2.6, 1.8), Color(0.30, 0.28, 0.27))
 	MAT["canvas_wall"] = pbr("yellow_plaster", Vector2(2.4, 1.4), Color(0.78, 0.68, 0.52))
 	MAT["stone"] = pbr("sandstone_blocks_08", Vector2(2.6, 1.6), Color(0.66, 0.62, 0.55))
-	MAT["dome_top"] = std(Color(0.30, 0.48, 0.44), 0.5, 0.45)
+	MAT["dome_top"] = std(Color(0.54, 0.52, 0.49), 0.72, 0.18)
 	MAT["river"] = std(Color(0.14, 0.26, 0.40), 0.05, 0.92)
 	MAT["lantern_warm"] = emissive(Color(1.0, 0.66, 0.34), 0.9)
 	MAT["cloud_smoke"] = alpha_mat(Color(0.58, 0.54, 0.50, 0.66))
-	MAT["cloud_big"] = alpha_mat(Color(0.30, 0.28, 0.29, 0.82))
+	MAT["cloud_big"] = alpha_mat(Color(0.42, 0.38, 0.35, 0.88))
 	MAT["wet_mud"] = std(Color(0.23, 0.18, 0.13), 0.52, 0.02)
 	# ambientCG CC0 PavingStones036 (CI zip fetch) — Hiroshima street hardscape
 	var acg := StandardMaterial3D.new()
@@ -1042,7 +1048,7 @@ func _ready() -> void:
 	# from the NC night HDRI during the comparison insert and back on return.
 	if ResourceLoader.exists("res://assets/qwantani_morning_puresky_1k.hdr"):
 		var dome_sh := Shader.new()
-		dome_sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, depth_draw_never, cull_front, fog_disabled;\nuniform sampler2D pano : filter_linear_mipmap;\nuniform float fade = 0.0;\nvarying vec3 wp;\nvoid vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }\nvoid fragment() { vec3 dir = normalize(wp - vec3(-31.0, 2.0, -13.0)); dir.y = dir.y * 0.38 + 0.10; dir = normalize(dir); vec2 uv = vec2(atan(dir.x, dir.z) / 6.28318 + 0.05, acos(clamp(dir.y, -1.0, 1.0)) / 3.14159); vec3 col = texture(pano, uv).rgb; ALBEDO = col * 0.30; ALPHA = fade; }"
+		dome_sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, depth_draw_never, cull_front, fog_disabled;\nuniform sampler2D pano : filter_linear_mipmap;\nuniform float fade = 0.0;\nvarying vec3 wp;\nvoid vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }\nvoid fragment() { vec3 dir = normalize(wp - vec3(-31.0, 2.0, -13.0)); dir.y = dir.y * 0.38 + 0.10; dir = normalize(dir); vec2 uv = vec2(atan(dir.x, dir.z) / 6.28318 + 0.05, acos(clamp(dir.y, -1.0, 1.0)) / 3.14159); vec3 col = texture(pano, uv).rgb; ALBEDO = (col / (1.0 + col * 1.6)) * vec3(0.72, 0.82, 1.02); ALPHA = fade; }"
 		day_dome_mat = ShaderMaterial.new()
 		day_dome_mat.shader = dome_sh
 		day_dome_mat.set_shader_parameter("pano", load("res://assets/qwantani_morning_puresky_1k.hdr"))
@@ -1641,22 +1647,22 @@ func _update(time: float) -> void:
 	day_u = day_u * day_u * (3.0 - 2.0 * day_u)
 	var cloud_dim := 1.0 - 0.45 * clamp01((time - EV["x250"]) / maxf(EV["hiroshima"] - EV["x250"], 0.1)) * day_u
 	if env_ref:
-		env_ref.ambient_light_energy = lerpf(0.95, 1.32, day_u * cloud_dim)
-		env_ref.background_energy_multiplier = lerpf(0.34, 0.98, day_u)
+		env_ref.ambient_light_energy = lerpf(0.95, 1.08, day_u * cloud_dim)
+		env_ref.background_energy_multiplier = lerpf(0.34, 0.62, day_u)
 		env_ref.fog_light_color = Color(0.16, 0.22, 0.36).lerp(Color(0.60, 0.68, 0.80), day_u)
 		env_ref.adjustment_saturation = lerpf(1.06, 1.14, day_u)
 	if moon_light:
-		moon_light.light_energy = lerpf(0.74, 1.25, day_u * cloud_dim)
+		moon_light.light_energy = lerpf(0.74, 1.02, day_u * cloud_dim)
 		moon_light.light_color = Color(0.72, 0.82, 1.0).lerp(Color(1.0, 0.92, 0.78), day_u)
 	for sun2 in city_suns:
-		(sun2 as OmniLight3D).light_energy = lerpf(0.22, 1.05, day_u) * cloud_dim
+		(sun2 as OmniLight3D).light_energy = lerpf(0.22, 0.72, day_u) * cloud_dim
 	if sun_disc_mat:
 		sun_disc_mat.emission_energy_multiplier = lerpf(0.10, 0.85, day_u) * cloud_dim
 	if day_dome_mat:
 		day_dome_mat.set_shader_parameter("fade", day_u * 0.98)
 	if env_ref:
 		env_ref.fog_density = lerpf(0.0016, 0.00045, day_u)
-		env_ref.tonemap_exposure = lerpf(0.92, 1.0, day_u)
+		env_ref.tonemap_exposure = lerpf(0.92, 0.88, day_u)
 		env_ref.ambient_light_color = Color(0.42, 0.50, 0.68).lerp(Color(0.95, 0.84, 0.68), day_u)
 
 	# bomb1 sway; parachute-descent replay between parachute..caught
@@ -1860,34 +1866,64 @@ func _update(time: float) -> void:
 		cloud_small.position.y = 0.4 + cu * 1.1
 	if cloud_big:
 		var bu := clamp01((time - EV["hiroshima"]) / 1.8)
-		cloud_big.visible = time >= EV["hiroshima"] - 0.2 and time < EV["disaster"] + 0.8
-		var cb2: float = 0.35 + ease_out(bu) * 3.7
+		cloud_big.visible = time >= EV["x250"] + 0.4 and time < EV["disaster"] + 0.9
+		var cb2: float = 0.9 + ease_out(bu) * 3.9
 		cloud_big.scale = Vector3(cb2, cb2 * 0.88, cb2)
 		cloud_big.position.y = 0.2 + bu * 2.6
 
-	# ---- soldiers (drawn 2.5D, grounded, no lip movement) ----
-	var hook_shock: bool = time < EV["date"]
+	# ---- soldiers ACTING (Glimmer beats, Harbor-filtered; no lip movement) ----
 	var close_u := clamp01((time - EV["caught"]) / 1.2) * (1.0 - clamp01((time - EV["strongest"]) / 1.0))
-	place("s1", "soldier_shocked" if (hook_shock or (time > EV["discover"] and time < EV["second"])) else "soldier_point_up",
-		Vector3(-1.55, 0, lerpf(0.55, 2.35, close_u)), false, idle(time, 0.4), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 1.10, lerpf(1.02, 1.16, close_u))
-	place("s2", "soldier_kneel_inspect" if time > EV["discover"] else "soldier_shocked",
-		Vector3(1.75, 0, lerpf(0.35, 2.45, close_u)), true, idle(time, 1.7), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 1.0, lerpf(0.98, 1.22, close_u))
-	# s3 walks in from truck during soldiers beat
+	# reaction pops on key words; freeze (bob=0) at tick; step-back at explode/tick
+	var pop1 := 1.0 + bump(time, EV["tree"], 0.22) * 0.07 + bump(time, EV["explode"], 0.22) * 0.09 + bump(time, EV["discover"], 0.25) * 0.08 + bump(time, EV["tick"], 0.18) * 0.06
+	var back1 := bump(time, EV["explode"], 0.5) * 0.35 + bump(time, EV["tick"], 0.6) * 0.22
+	var freeze: bool = absf(time - EV["tick"]) < 0.45
+	var s1pose := "soldier_shocked"
+	if time > EV["tree"] + 0.7 and time < EV["explode"] - 0.4:
+		s1pose = "soldier_point_up"
+	elif time > EV["second"] and time < EV["strongest"]:
+		s1pose = "soldier_point_up"
+	elif time > EV["strongest"] + 1.2:
+		s1pose = "soldier_point_up"
+	place("s1", s1pose, Vector3(-1.75 - back1, 0, lerpf(0.15, 2.35, close_u)), false,
+		0.0 if freeze else idle(time, 0.4) + bump(time, EV["discover"], 0.2) * 0.05, pop1,
+		time < EV["second"] or time > EV["strongest"], -3.0 if freeze else bump(time, EV["explode"], 0.3) * -6.0, 1.10, lerpf(0.94, 1.16, close_u))
+	var s2pose := "soldier_shocked"
+	if time > EV["discover"] + 0.35 and not freeze:
+		s2pose = "soldier_kneel_inspect"
+	elif time > EV["tick"] + 0.8 and time < EV["second"]:
+		s2pose = "soldier_kneel_inspect"
+	place("s2", s2pose, Vector3(1.95 + back1 * 0.7, 0, lerpf(0.0, 2.45, close_u)), true,
+		0.0 if freeze else idle(time, 1.7), 1.0 + bump(time, EV["discover"], 0.25) * 0.06 + bump(time, EV["tick"], 0.18) * 0.07,
+		time < EV["second"] or time > EV["strongest"], 3.0 if freeze else 0.0, 1.0, lerpf(0.92, 1.22, close_u))
 	var walk_u := clamp01((time - EV["soldiers"] + 2.4) / 2.8)
 	var s3x := lerpf(-5.2, -2.85, ease_out(walk_u))
 	var s3pose := "soldier_stand"
 	if walk_u > 0.02 and walk_u < 0.98:
 		s3pose = "soldier_walk1" if int(walk_u * 14.0) % 2 == 0 else "soldier_walk2"
-	elif time > EV["discover"]:
+	elif time > EV["tick"] - 0.3 and time < EV["second"]:
 		s3pose = "soldier_shocked"
-	place("s3", s3pose, Vector3(s3x, 0, 3.3), false, absf(sin(walk_u * 22.0)) * 0.03 if walk_u < 0.98 else idle(time, 2.9),
-		1.0, time > EV["caught"] - 2.2 and (time < EV["second"] or time > EV["strongest"]), 0.0, 0.97, 1.05)
-	# s4 guards crater, s5 at document desk, s6 wreckage observer
-	place("s4", "soldier_shocked" if (time > EV["mud"] and time < EV["mud"] + 2.2) else "soldier_stand",
-		Vector3(18.35, 0, 2.15), false, idle(time, 4.1), 1.0, time > EV["second"] - 1.0 and time < EV["years"] + 1.0, 0.0, 0.95, 1.06)
-	place("s5", "soldier_point_up" if time > EV["document"] else "soldier_stand",
-		Vector3(26.15, 0, -1.30), false, idle(time, 5.3), 1.0, time > EV["years"] - 0.8 and time < EV["strongest"], 2.0, 1.08, 1.26)
-	place("s6", "soldier_point_up", Vector3(-15.8, 0, -1.6), true, idle(time, 6.2), 1.0,
+	elif time > EV["discover"]:
+		s3pose = "soldier_point_up"
+	place("s3", s3pose, Vector3(s3x, 0, 3.3), false, absf(sin(walk_u * 22.0)) * 0.03 if walk_u < 0.98 else (0.0 if freeze else idle(time, 2.9)),
+		1.0 + bump(time, EV["tick"], 0.18) * 0.06, time > EV["caught"] - 2.2 and (time < EV["second"] or time > EV["strongest"]), 0.0, 0.97, 1.05)
+	place("s4", "soldier_shocked" if (time > EV["mud"] - 0.2 and time < EV["mud"] + 2.4) else "soldier_stand",
+		Vector3(18.35 + bump(time, EV["mud"], 0.5) * 0.4, 0, 2.15), false, idle(time, 4.1),
+		1.0 + bump(time, EV["mud"], 0.22) * 0.09, time > EV["second"] - 1.0 and time < EV["years"] + 1.0,
+		bump(time, EV["mud"], 0.3) * -7.0, 0.95, 1.06)
+	# official: gravity — stand, point at secret, shocked at switch, grave stand at locked
+	var s5pose := "soldier_stand"
+	if time > EV["secret"] and time < EV["switch"] - 0.3:
+		s5pose = "soldier_point_up"
+	elif time > EV["switch"] - 0.3 and time < EV["locked"] + 0.6:
+		s5pose = "soldier_shocked"
+	elif time > EV["locked"] + 0.6:
+		s5pose = "soldier_point_up"
+	place("s5", s5pose, Vector3(26.15, 0, -1.30), false,
+		idle(time, 5.3) * (0.4 if time > EV["secret"] else 1.0),
+		1.0 + bump(time, EV["secret"], 0.25) * 0.05 + bump(time, EV["locked"], 0.3) * 0.06,
+		time > EV["years"] - 0.8 and time < EV["strongest"], 2.0, 1.08, 1.26)
+	place("s6", "soldier_shocked" if (time > EV["breakup"] - 0.2 and time < EV["breakup"] + 2.0) else "soldier_point_up",
+		Vector3(-15.8, 0, -1.6), true, idle(time, 6.2), 1.0 + bump(time, EV["breakup"], 0.22) * 0.08,
 		time > EV["date"] and time < EV["disaster"] + 0.8)
 
 func _process(delta: float) -> void:
