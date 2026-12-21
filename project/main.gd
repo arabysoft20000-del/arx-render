@@ -87,6 +87,9 @@ func pbr(id: String, uv := Vector2.ONE, tint := Color.WHITE) -> StandardMaterial
 	m.ao_enabled = true
 	m.ao_texture = load(base + "_ao_2k.jpg")
 	m.ao_light_affect = 0.55
+	m.heightmap_enabled = true
+	m.heightmap_texture = load(base + "_ao_2k.jpg")
+	m.heightmap_scale = 2.5
 	return m
 
 func emissive(c: Color, energy: float) -> StandardMaterial3D:
@@ -569,7 +572,7 @@ func _ready() -> void:
 	MAT["planks_dark"] = pbr("weathered_brown_planks", Vector2(1.0, 1.0), Color(0.48, 0.40, 0.33))
 	MAT["house_wall"] = pbr("painted_plaster_wall", Vector2(2.5, 1.4), Color(0.60, 0.56, 0.50))
 	MAT["barn_red"] = pbr("weathered_brown_planks", Vector2(3, 1.8), Color(0.62, 0.30, 0.24))
-	MAT["bark"] = pbr("dark_paneled_wood", Vector2(2, 3), Color(0.42, 0.32, 0.24))
+	MAT["bark"] = pbr("dark_paneled_wood", Vector2(2, 3), Color(0.62, 0.48, 0.36))
 	MAT["leaf"] = std(Color(0.16, 0.29, 0.18), 0.95)
 	MAT["leaf2"] = std(Color(0.21, 0.36, 0.22), 0.95)
 	MAT["roof"] = pbr("roof_slates_02", Vector2(3, 2), Color(0.40, 0.41, 0.45))
@@ -589,8 +592,8 @@ func _ready() -> void:
 	MAT["bomb_body"] = std(Color(0.46, 0.50, 0.41), 0.36, 0.55)
 	MAT["bomb_band"] = std(Color(0.78, 0.62, 0.20), 0.45, 0.4)
 	MAT["bomb_fin"] = std(Color(0.36, 0.40, 0.33), 0.5, 0.5)
-	MAT["chute"] = pbr("denim_fabric", Vector2(4, 2), Color(0.92, 0.88, 0.78))
-	MAT["chute2"] = pbr("denim_fabric", Vector2(4, 2), Color(0.74, 0.68, 0.56))
+	MAT["chute"] = pbr("denim_fabric", Vector2(4, 2), Color(1.55, 1.48, 1.32))
+	MAT["chute2"] = pbr("denim_fabric", Vector2(4, 2), Color(1.25, 1.18, 1.02))
 	MAT["plane_body"] = std(Color(0.72, 0.76, 0.79), 0.34, 0.60)
 	MAT["plane_wing"] = std(Color(0.50, 0.54, 0.56), 0.45, 0.65)
 	MAT["window_warm"] = emissive(Color(1.0, 0.72, 0.38), 0.68)
@@ -630,13 +633,18 @@ func _ready() -> void:
 	sky_m.sky_energy_multiplier = 0.72
 	sky_mat = sky_m
 	sky.sky_material = sky_m
+	if ResourceLoader.exists("res://assets/satara_night_no_lamps_1k.hdr"):
+		var pano := PanoramaSkyMaterial.new()
+		pano.panorama = load("res://assets/satara_night_no_lamps_1k.hdr")
+		pano.energy_multiplier = 0.85
+		sky.sky_material = pano
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.background_energy_multiplier = 0.72
 	env_ref = env
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_color = Color(0.42, 0.50, 0.68)
-	env.ambient_light_energy = 0.80
+	env.ambient_light_energy = 1.25
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.92
@@ -679,6 +687,12 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	cam.fov = 50.0
 	add_child(cam)
+	var probe := ReflectionProbe.new()
+	probe.position = Vector3(0, 3.0, 2.0)
+	probe.size = Vector3(26, 14, 26)
+	probe.intensity = 0.55
+	probe.max_distance = 40.0
+	add_child(probe)
 
 	var root := Node3D.new()
 	add_child(root)
