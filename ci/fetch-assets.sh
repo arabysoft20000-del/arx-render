@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetch Godot + CC0 Poly Haven PBR + decode Palmer sprites (base64 in repo).
+# Fetch Godot + CC0 Poly Haven PBR/models + decode sprites & GLB models (base64 in repo).
 # No voice, no captions/audio in this public repo; compositing stays local.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -31,6 +31,14 @@ for b64 in sprites/chars/*.png.b64 sprites/gen/*.png.b64; do
   out="project/assets/${rel%.b64}"
   mkdir -p "$(dirname "$out")"
   base64 -d "$b64" > "$out"
+done
+# Decode GLB models (gzip+base64 text in repo: Quaternius/Kenney CC0 + lightened Poly Haven hero tree)
+for b64 in sprites/models/*/*.glb.gz.b64; do
+  [ -e "$b64" ] || continue
+  rel="${b64#sprites/models/}"
+  out="project/assets/models/${rel%.gz.b64}"
+  mkdir -p "$(dirname "$out")"
+  base64 -d "$b64" | gunzip -c > "$out"
 done
 # Force fresh import: cached .godot may belong to the cafe project
 rm -rf project/.godot
