@@ -3,6 +3,7 @@ name: render-palmer-final
 on:
   push:
     branches: [main]
+    paths-ignore: ['project-fptest/**', '.github/workflows/forwardplus-test.yml']
   workflow_dispatch:
 
 permissions:
