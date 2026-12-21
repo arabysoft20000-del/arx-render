@@ -104,7 +104,7 @@ jobs:
             segment.mp4
             timing.json
           retention-days: 7
-      - name: Cleanup Megascans (license: no stored copies)
+      - name: "Cleanup Megascans (license: no stored copies)"
         if: always()
         run: |
           rm -rf project/assets/megascans project/.godot
