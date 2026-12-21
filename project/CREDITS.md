@@ -103,3 +103,19 @@ are fetched in CI from dl.polyhaven.org (see `ci/assets.txt`). All CC0 as above.
   `assets/gen/gen_aircraft.jpg` (panel lines/rivets/soot/USAF-style star marking),
   `gen_aircraft_rough.png`, `gen_bomb.jpg` (scratches/rust/stencil bars),
   `gen_canvas.jpg` (weathered olive parachute canvas).
+
+## Round 3 additions (2026-12-21)
+
+- Poly Haven CC0 (CI-fetched bin/textures, tiny .gltf committed): shrub_02,
+  shrub_03, grass_medium_02, rock_07, rock_09 — https://polyhaven.com/license
+- ambientCG CC0: PavingStones036 1K PBR (Hiroshima street), CI zip fetch —
+  https://ambientcg.com/license
+- Quixel Megascans via Fab (Fab Standard License, Personal+Professional free,
+  EULA accepted 2026-12-21): Bricks Rubble, Concrete Rubble Pile, Urban
+  Japanese Street Curb, Dry Grass, Forest Boulder, Dead Shrubs. NOT committed
+  to this repo; ephemeral CI fetch per ci/megascans-manifest.json, rendered
+  pixels only, deleted before cache save.
+- Aircraft search 2026-12-21: no free B-52 on Fab. Free low-poly B-1 Lancer /
+  Tu-160 (SiTitan, CC-BY) and abandoned rusty propeller aircraft (OlegVerenko,
+  CC-BY) exist but are wrong aircraft / low-poly; not used. B-52 stays
+  procedural with in-house aircraft material.

@@ -236,6 +236,34 @@ func load_model(parent: Node3D, path: String, pos: Vector3, rot_y := 0.0, scl :=
 		tint_model(inst, tint, rough_min)
 	return wrap
 
+func load_mega(parent: Node3D, path: String, pos: Vector3, rot_y := 0.0, scl := 1.0) -> Node3D:
+	# Megascans GLTF (CI ephemeral fetch, manifest-only in repo). Hide LOD1+
+	# and extra variants that ship visible in the same scene.
+	var wrap := Node3D.new()
+	wrap.position = pos
+	wrap.rotation_degrees.y = rot_y
+	wrap.scale = Vector3.ONE * scl
+	parent.add_child(wrap)
+	var full := "res://assets/megascans/" + path
+	if not ResourceLoader.exists(full):
+		push_warning("megascans missing (fetch fallback): " + path)
+		return wrap
+	var ps: PackedScene = load(full)
+	if ps == null:
+		return wrap
+	var inst := ps.instantiate()
+	wrap.add_child(inst)
+	var stack: Array = [inst]
+	while stack.size() > 0:
+		var n: Node = stack.pop_back()
+		var nm := n.name
+		if "_LOD1" in nm or "_LOD2" in nm or "_LOD3" in nm or "VarB" in nm or "VarC" in nm or "VarD" in nm:
+			if n is Node3D:
+				(n as Node3D).visible = false
+		for c in n.get_children():
+			stack.append(c)
+	return wrap
+
 func make_actor(parent: Node3D, key: String) -> void:
 	var s := Sprite3D.new()
 	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
@@ -598,9 +626,9 @@ func build_city(parent: Node3D) -> void:
 	beam(city_group, Vector3(1.62, 1.18, 3.2), Vector3(1.62, 1.18, 7.2), 0.04, MAT["pole"], 6)
 	beam(city_group, Vector3(3.38, 1.18, 3.2), Vector3(3.38, 1.18, 7.2), 0.04, MAT["pole"], 6)
 	# streets
-	box(city_group, Vector3(0, 0.03, 1.6), Vector3(28, 0.06, 1.7), MAT["road"], Vector3.ZERO, false)
-	box(city_group, Vector3(-3.5, 0.03, -2.5), Vector3(1.7, 0.06, 11), MAT["road"], Vector3.ZERO, false)
-	box(city_group, Vector3(4.5, 0.03, -2.5), Vector3(1.7, 0.06, 11), MAT["road"], Vector3.ZERO, false)
+	box(city_group, Vector3(0, 0.03, 1.6), Vector3(28, 0.06, 1.7), MAT["city_street"], Vector3.ZERO, false)
+	box(city_group, Vector3(-3.5, 0.03, -2.5), Vector3(1.7, 0.06, 11), MAT["city_street"], Vector3.ZERO, false)
+	box(city_group, Vector3(4.5, 0.03, -2.5), Vector3(1.7, 0.06, 11), MAT["city_street"], Vector3.ZERO, false)
 	# wooden houses rows
 	var walls: Array = [MAT["house_wall"], MAT["planks"], MAT["canvas_wall"]]
 	for i in range(66):
@@ -710,6 +738,11 @@ func build_city(parent: Node3D) -> void:
 		cyl(torii, Vector3(tx, 1.45, 0), 0.13, 2.9, MAT["red_stamp"], Vector3.ZERO, 10)
 	box(torii, Vector3(0, 3.05, 0), Vector3(2.9, 0.24, 0.30), MAT["red_stamp"], Vector3(0, 0, 2))
 	box(torii, Vector3(0, 2.45, 0), Vector3(2.3, 0.18, 0.24), MAT["red_stamp"])
+	# Megascans photogrammetry: Japanese street curbs + brick rubble (city depth)
+	for ci2 in range(4):
+		load_mega(city_group, "jp_street_curb/SM_zdklfagrx_tier_3.gltf", Vector3(-8.2 + ci2 * 5.5, 0.02, 2.75), 0.0, 1.35)
+	load_mega(city_group, "bricks_rubble/rjgse_tier_3.gltf", Vector3(-5.6, 0.05, 3.3), 35.0, 2.4)
+	load_mega(city_group, "concrete_rubble_pile/tgdtfg0da_tier_3.gltf", Vector3(6.8, 0.0, 3.6), -20.0, 0.8)
 	for i in range(7):
 		jp_house(city_group, Vector3(-13.5 + i * 4.4, 0, 10.6 + hashf(i, 151) * 1.2), 2.5, 1.9, hashf(i, 152) * 14.0 - 7.0, walls[i % 3])
 	for i in range(12):
@@ -800,6 +833,23 @@ func _ready() -> void:
 	MAT["cloud_smoke"] = alpha_mat(Color(0.58, 0.54, 0.50, 0.66))
 	MAT["cloud_big"] = alpha_mat(Color(0.30, 0.28, 0.29, 0.82))
 	MAT["wet_mud"] = std(Color(0.23, 0.18, 0.13), 0.52, 0.02)
+	# ambientCG CC0 PavingStones036 (CI zip fetch) — Hiroshima street hardscape
+	var acg := StandardMaterial3D.new()
+	if ResourceLoader.exists("res://assets/pbr_ambient/PavingStones036_1K-JPG_Color.jpg"):
+		acg.albedo_texture = load("res://assets/pbr_ambient/PavingStones036_1K-JPG_Color.jpg")
+		acg.normal_enabled = true
+		acg.normal_texture = load("res://assets/pbr_ambient/PavingStones036_1K-JPG_NormalGL.jpg")
+		acg.normal_scale = 0.8
+		acg.roughness_texture = load("res://assets/pbr_ambient/PavingStones036_1K-JPG_Roughness.jpg")
+		acg.ao_enabled = true
+		acg.ao_texture = load("res://assets/pbr_ambient/PavingStones036_1K-JPG_AmbientOcclusion.jpg")
+	acg.albedo_color = Color(0.72, 0.68, 0.62)
+	acg.set("texture_repeat", 1)
+	acg.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	acg.uv1_scale = Vector3(10, 2, 1)
+	acg.roughness = 1.0
+	MAT["city_street"] = acg
+	MAT["panel_metal"] = tex_mat("res://assets/gen/gen_aircraft.jpg", 0.62, 0.55, Vector2(1.4, 1.4), Color(0.52, 0.58, 0.56), "res://assets/gen/gen_aircraft_rough.png")
 	MAT["mud_dark"] = std(Color(0.13, 0.10, 0.08), 0.32, 0.05)
 
 	# ---- soft night environment (readable, calm) ----
@@ -911,7 +961,7 @@ func _ready() -> void:
 
 	# ground + road + puddles
 	box(root, Vector3(6, -0.26, -4), Vector3(150, 0.5, 90), MAT["ground"], Vector3.ZERO, false)
-	box(root, Vector3(4, 0.015, 6.5), Vector3(90, 0.05, 3.4), MAT["road"], Vector3(0, -4, 0), false)
+	box(root, Vector3(4, 0.015, 8.6), Vector3(90, 0.05, 2.4), MAT["road"], Vector3(0, -4, 0), false)
 	for i in range(9):
 		var px := -24.0 + hashf(i, 51) * 34.0
 		var pz := -6.0 + hashf(i, 52) * 13.0
@@ -961,6 +1011,33 @@ func _ready() -> void:
 	# foreground grass patches (real scanned grass rows)
 	for gp in [[-2.6, 3.4, 12.0], [2.9, 3.9, -18.0], [-5.8, 0.9, 65.0], [7.6, 1.4, 30.0], [14.6, 3.6, -25.0], [20.4, 3.2, 40.0], [25.2, 1.8, 8.0]]:
 		load_model(root, "grass_medium_01/grass_medium_01_1k.gltf", Vector3(gp[0], 0.0, gp[1]), gp[2], 1.55, Color(0.48, 0.58, 0.46), 0.95)
+	# --- round 3 asset pipeline: Poly Haven CC0 shrubs/grass/rocks (CI fetch) ---
+	for shp in [[-4.2, 2.6, 30.0, 0.85], [5.4, 3.1, 120.0, 0.75], [-8.8, -1.8, 70.0, 1.0], [12.8, -5.8, 200.0, 0.9], [22.8, 3.4, 15.0, 0.8], [-13.5, 3.8, 160.0, 0.95]]:
+		load_model(root, "shrub_02/shrub_02_1k.gltf", Vector3(shp[0], 0, shp[1]), shp[2], shp[3], Color(0.50, 0.62, 0.50), 0.95)
+	for shp in [[3.1, -2.9, 55.0, 0.9], [-6.4, 4.4, 140.0, 0.8], [15.2, 4.6, 90.0, 0.85], [24.6, -2.2, 210.0, 0.9], [-16.2, -3.4, 25.0, 1.0]]:
+		load_model(root, "shrub_03/shrub_03_1k.gltf", Vector3(shp[0], 0, shp[1]), shp[2], shp[3], Color(0.52, 0.64, 0.52), 0.95)
+	for i in range(26):
+		var gx := -20.0 + hashf(i, 401) * 48.0
+		var gz := -7.0 + hashf(i, 402) * 13.0
+		if absf(gz - 6.5) < 2.0 or (absf(gx) < 2.6 and gz > -0.5):
+			continue
+		load_model(root, "grass_medium_02/grass_medium_02_1k.gltf", Vector3(gx, 0, gz), hashf(i, 403) * 180.0, 1.7 + hashf(i, 404) * 1.3, Color(0.50, 0.62, 0.48), 0.95)
+	for rp in [[-3.2, -3.8, 40.0, 2.6], [7.9, 0.6, 130.0, 2.0], [14.2, -4.8, 75.0, 3.0], [-11.8, 5.2, 190.0, 2.2], [20.9, 5.6, 20.0, 2.4]]:
+		load_model(root, "rock_07/rock_07_1k.gltf", Vector3(rp[0], 0, rp[1]), rp[2], rp[3], Color(0.78, 0.80, 0.82), 0.95)
+	for rp in [[2.2, 4.9, 95.0, 2.2], [-7.4, -5.6, 160.0, 2.8], [18.6, -6.2, 45.0, 2.4], [26.5, 3.8, 120.0, 2.0]]:
+		load_model(root, "rock_09/rock_09_1k.gltf", Vector3(rp[0], 0, rp[1]), rp[2], rp[3], Color(0.76, 0.79, 0.81), 0.95)
+	# --- Megascans photogrammetry field dressing (ephemeral CI fetch) ---
+	load_mega(root, "forest_boulder/wgosajs_tier_3.gltf", Vector3(-5.9, 0, -2.6), 48.0, 1.15)
+	load_mega(root, "forest_boulder/wgosajs_tier_3.gltf", Vector3(11.6, 0, 3.9), 170.0, 0.8)
+	load_mega(root, "dead_shrubs/vdknafgha_tier_3.gltf", Vector3(-2.9, 0, 4.35), 25.0, 1.0)
+	load_mega(root, "dead_shrubs/vdknafgha_tier_3.gltf", Vector3(8.9, 0, -3.1), 140.0, 0.85)
+	load_mega(root, "dead_shrubs/vdknafgha_tier_3.gltf", Vector3(19.4, 0, 4.9), 80.0, 0.9)
+	for i in range(16):
+		var dx := -18.0 + hashf(i, 411) * 46.0
+		var dz := -6.5 + hashf(i, 412) * 12.0
+		if absf(dz - 6.5) < 2.0 or (absf(dx) < 2.4 and dz > 0.0):
+			continue
+		load_mega(root, "dry_grass/tbbqejqr_tier_3.gltf", Vector3(dx, 0, dz), hashf(i, 413) * 180.0, 1.5 + hashf(i, 414) * 1.1)
 	# foreground framing: dark branch silhouettes at frame edges (hook/crater)
 	beam(root, Vector3(-5.6, 5.6, 3.2), Vector3(-2.7, 4.55, 2.4), 0.075, MAT["bark"], 7)
 	beam(root, Vector3(-3.6, 4.95, 2.7), Vector3(-2.2, 5.35, 2.2), 0.045, MAT["bark"], 6)
@@ -1046,13 +1123,13 @@ func _ready() -> void:
 
 	# plane in sky (breakup event)
 	plane = make_plane(root)
-	plane.scale = Vector3.ONE * 1.0
+	plane.scale = Vector3.ONE * 1.28
 	plane.position = Vector3(-26, 14.5, -20)
 	plane.rotation_degrees = Vector3(0, 8, 2)
-	flash_ball = sph(root, Vector3(0, 12, -16), Vector3.ONE * 0.1, alpha_mat(Color(1.0, 0.62, 0.30, 0.26)))
+	flash_ball = sph(root, Vector3(0, 12, -16), Vector3.ONE * 0.1, alpha_mat(Color(1.0, 0.62, 0.30, 0.13)))
 	flash_ball.visible = false
 	for i in range(18):
-		var d := box(root, Vector3(-30, 13, -20), Vector3(0.9 + hashf(i, 5) * 1.6, 0.16, 0.7 + hashf(i, 6) * 1.1), MAT["plane_wing"], Vector3(hashf(i, 7) * 90.0, hashf(i, 8) * 90.0, 0))
+		var d := box(root, Vector3(-30, 13, -20), Vector3(1.3 + hashf(i, 5) * 2.2, 0.18, 1.0 + hashf(i, 6) * 1.6), MAT["plane_wing"], Vector3(hashf(i, 7) * 90.0, hashf(i, 8) * 90.0, 0))
 		d.visible = false
 		debris.append(d)
 
@@ -1079,6 +1156,8 @@ func _ready() -> void:
 		var ef := sph(root, Vector3(0, 12, -14), Vector3.ONE * 0.5, emissive(Color(1.0, 0.55, 0.20), 1.5))
 		ef.visible = false
 		engine_fire.append(ef)
+	load_mega(root, "concrete_rubble_pile/tgdtfg0da_tier_3.gltf", Vector3(-18.2, 0, -5.4), 65.0, 0.7)
+	load_mega(root, "bricks_rubble/rjgse_tier_3.gltf", Vector3(-22.6, 0.02, -6.2), 15.0, 1.7)
 	fire_light = OmniLight3D.new()
 	fire_light.position = Vector3(-19, 1.4, -4.2)
 	fire_light.light_color = Color(1.0, 0.55, 0.28)
@@ -1114,6 +1193,9 @@ func _ready() -> void:
 	fence_run(root, Vector3(12.8, 0, 2.7), Vector3(21.2, 0, 2.7))
 	fence_run(root, Vector3(12.8, 0, 1.9), Vector3(12.8, 0, -4.6))
 	fence_run(root, Vector3(21.2, 0, 1.9), Vector3(21.2, 0, -4.6))
+	load_mega(root, "concrete_rubble_pile/tgdtfg0da_tier_3.gltf", Vector3(14.1, 0, 1.9), 30.0, 0.62)
+	load_mega(root, "bricks_rubble/rjgse_tier_3.gltf", Vector3(19.9, 0.02, 0.9), -45.0, 1.5)
+	load_mega(root, "bricks_rubble/rjgse_tier_3.gltf", Vector3(15.2, 0.02, -4.3), 80.0, 1.25)
 	# mud splash puffs
 	for i in range(26):
 		var pf := sph(root, Vector3(17, 0.6, -1.5), Vector3.ONE * 0.4, alpha_mat(Color(0.44, 0.37, 0.29, 0.22)) if i % 3 else alpha_mat(Color(0.28, 0.21, 0.15, 0.50)))
@@ -1205,11 +1287,11 @@ func _ready() -> void:
 	# SAFE switch macro panel (see-inside signature device) beside desk
 	var panel := Node3D.new()
 	panel.position = Vector3(30.7, 1.58, -1.1)
-	panel.scale = Vector3.ONE * 0.92
+	panel.scale = Vector3.ONE * 0.84
 	panel.rotation_degrees = Vector3(-6, -16, 0)
 	root.add_child(panel)
-	box(panel, Vector3.ZERO, Vector3(2.1, 2.7, 0.32), MAT["cabinet"])
-	box(panel, Vector3(0, 0, 0.18), Vector3(1.85, 2.45, 0.06), std(Color(0.20, 0.23, 0.22), 0.5, 0.5), Vector3.ZERO, false)
+	box(panel, Vector3.ZERO, Vector3(2.1, 2.7, 0.32), MAT["panel_metal"])
+	box(panel, Vector3(0, 0, 0.18), Vector3(1.85, 2.45, 0.06), MAT["panel_metal"], Vector3.ZERO, false)
 	safe_plate_mat = MAT["safe_green"]
 	box(panel, Vector3(-0.48, 0.78, 0.24), Vector3(0.78, 0.52, 0.05), safe_plate_mat, Vector3.ZERO, false)
 	box(panel, Vector3(0.48, 0.78, 0.24), Vector3(0.78, 0.52, 0.05), MAT["arm_red"], Vector3.ZERO, false)
@@ -1219,7 +1301,7 @@ func _ready() -> void:
 	panel.add_child(switch_lever)
 	# rest position: knob low-left, fully clear of the SAFE plate above
 	beam(switch_lever, Vector3.ZERO, Vector3(-0.40, -0.46, 0.10), 0.075, MAT["steel"], 10)
-	sph(switch_lever, Vector3(-0.44, -0.52, 0.12), Vector3(0.34, 0.34, 0.34), MAT["red_stamp"])
+	sph(switch_lever, Vector3(-0.44, -0.52, 0.12), Vector3(0.25, 0.25, 0.25), std(Color(0.55, 0.14, 0.12), 0.35, 0.15))
 	safe_glow = OmniLight3D.new()
 	safe_glow.position = Vector3(30.2, 1.9, 0.4)
 	safe_glow.light_color = Color(0.45, 0.95, 0.55)
@@ -1295,7 +1377,7 @@ func _ready() -> void:
 		pg.visible = false
 		pages.append(pg)
 	# soldiers: flashlight cones, dust motes, dropped canteen + compass, bootprints
-	for fc in [[-1.5, 1.15, 1.0], [-0.95, 1.1, 2.65]]:
+	for fc in [[-1.45, 1.25, 2.5], [1.85, 1.15, 2.2]]:
 		var cone2 := cyl(root, Vector3.ZERO, 0.05, 4.6, cone_mat(Color(1.0, 0.88, 0.62, 0.15)), Vector3.ZERO, 20, 0.85)
 		(cone2.mesh as CylinderMesh).cap_top = false
 		(cone2.mesh as CylinderMesh).cap_bottom = false
@@ -1344,6 +1426,12 @@ func _ready() -> void:
 	root.add_child(safe_rim)
 	safe_rim.look_at(Vector3(30.7, 1.6, -1.1), Vector3.UP)
 
+	var soldier_rim := OmniLight3D.new()
+	soldier_rim.position = Vector3(0.2, 2.3, 5.2)
+	soldier_rim.light_color = Color(1.0, 0.82, 0.58)
+	soldier_rim.light_energy = 0.5
+	soldier_rim.omni_range = 7.0
+	root.add_child(soldier_rim)
 	for key in ["s1", "s2", "s3", "s4", "s5", "s6"]:
 		make_actor(root, key)
 	_update(0.0)
@@ -1365,9 +1453,9 @@ const CAM_KEYS := [
 	[19.25, Vector3(-17.6, 9.2, 6.4), Vector3(-30.6, 4.8, -15.0), 54.0],
 	[20.15, Vector3(-7.5, 4.6, 8.6), Vector3(-1.2, 6.6, -2.0), 54.0],
 	[20.9, Vector3(-4.9, 3.6, 10.6), Vector3(-1.3, 5.8, -1.6), 54.0],
-	[22.2, Vector3(-2.8, 2.1, 9.4), Vector3(0.1, 3.1, -0.8), 54.0],
-	[23.6, Vector3(2.2, 1.9, 9.6), Vector3(-0.5, 2.5, -0.6), 54.0],
-	[25.2, Vector3(4.4, 1.75, 7.6), Vector3(-0.4, 2.25, -0.5), 52.0],
+	[22.2, Vector3(-2.9, 2.0, 10.2), Vector3(-0.1, 2.35, -0.4), 54.0],
+	[23.6, Vector3(2.4, 1.95, 10.4), Vector3(-0.4, 2.15, -0.2), 54.0],
+	[25.2, Vector3(4.6, 1.8, 8.6), Vector3(-0.4, 2.05, -0.3), 52.0],
 	[26.8, Vector3(2.2, 2.8, 4.2), Vector3(0.55, 3.55, -0.7), 46.0],
 	[28.4, Vector3(0.6, 3.1, 3.6), Vector3(0.55, 3.55, -0.7), 44.0],
 	[29.8, Vector3(6.5, 3.4, 7.5), Vector3(13.0, 5.0, -3.0), 54.0],
@@ -1376,8 +1464,8 @@ const CAM_KEYS := [
 	[34.0, Vector3(14.8, 2.8, 6.0), Vector3(17.0, 0.8, -1.5), 48.0],
 	[35.6, Vector3(19.6, 2.0, 5.2), Vector3(17.0, 1.0, -0.6), 50.0],
 	[37.6, Vector3(22.5, 2.6, 6.5), Vector3(26.0, 1.8, -3.0), 52.0],
-	[39.4, Vector3(23.1, 2.55, 5.8), Vector3(26.7, 1.55, -2.7), 54.0],
-	[40.8, Vector3(24.7, 2.35, 4.3), Vector3(27.1, 1.35, -3.0), 50.0],
+	[39.4, Vector3(22.9, 2.35, 5.6), Vector3(26.5, 1.45, -2.4), 54.0],
+	[40.8, Vector3(24.5, 2.2, 4.4), Vector3(26.9, 1.30, -2.7), 50.0],
 	[41.6, Vector3(26.1, 2.25, 4.7), Vector3(29.3, 1.8, -1.4), 52.0],
 	[42.6, Vector3(26.8, 2.0, 4.8), Vector3(30.15, 1.60, -1.1), 50.0],
 	[44.6, Vector3(27.0, 1.95, 4.5), Vector3(30.15, 1.58, -1.1), 50.0],
@@ -1517,8 +1605,8 @@ func _update(time: float) -> void:
 	var fly_u := clamp01((time - (EV["date"] - 1.2)) / 9.5)
 	plane.visible = time >= EV["date"] - 1.4 and time < 16.4
 	var brk := clamp01((time - EV["breakup"]) / 2.6)
-	plane.position = Vector3(lerpf(-20.0, 18.0, fly_u), 12.7 - fly_u * 1.5 - brk * 1.3 + sin(time * 0.9) * 0.18, -13.5 + fly_u * 1.2)
-	plane.rotation_degrees = Vector3(brk * 9.0, -16.0 + brk * 22.0, 2.0 - brk * 26.0)
+	plane.position = Vector3(lerpf(-17.0, 15.0, fly_u), 11.9 - fly_u * 1.2 - brk * 1.1 + sin(time * 0.9) * 0.15, -11.8 + fly_u * 1.0)
+	plane.rotation_degrees = Vector3(brk * 9.0, -24.0 + brk * 20.0, 2.0 - brk * 24.0)
 	if plane_wing:
 		plane_wing.position = Vector3(-brk * 1.4, -brk * 2.6, brk * 2.2)
 		plane_wing.rotation_degrees = Vector3(brk * 34.0, 0, brk * 22.0)
@@ -1530,7 +1618,7 @@ func _update(time: float) -> void:
 		flash_ball.visible = fb > 0.03
 		if flash_ball.visible:
 			flash_ball.position = plane.position + Vector3(-1.0, 0.2, 0.5)
-			var fbs: float = 0.9 + fb * 3.1
+			var fbs: float = 0.7 + fb * 1.9
 			flash_ball.scale = Vector3(fbs, fbs * 0.82, fbs)
 	if nav_strobe:
 		var strobe_on := plane.visible and fmod(time, 1.1) < 0.07
@@ -1543,7 +1631,7 @@ func _update(time: float) -> void:
 		d.visible = age > 0.0 and age < 5.2
 		if d.visible:
 			var sx := plane.position.x - 2.0 + hashf(i, 10) * 5.0
-			d.position = Vector3(sx + age * (1.2 + hashf(i, 11) * 2.0), plane.position.y - age * age * 0.85 + hashf(i, 12) * 1.5, plane.position.z + hashf(i, 13) * 4.0 - 2.0 + age * (0.8 + hashf(i, 14) * 1.6))
+			d.position = Vector3(sx + age * (1.2 + hashf(i, 11) * 2.0), plane.position.y - age * age * 0.85 + hashf(i, 12) * 1.5, plane.position.z + hashf(i, 13) * 3.0 - 1.5 + age * (0.3 + hashf(i, 14) * 0.7))
 			d.rotation_degrees += Vector3(2.2, 3.1, 1.7)
 
 	for i in range(fire_trail.size()):
@@ -1669,25 +1757,26 @@ func _update(time: float) -> void:
 
 	# ---- soldiers (drawn 2.5D, grounded, no lip movement) ----
 	var hook_shock: bool = time < EV["date"]
+	var close_u := clamp01((time - EV["caught"]) / 1.2) * (1.0 - clamp01((time - EV["strongest"]) / 1.0))
 	place("s1", "soldier_shocked" if (hook_shock or (time > EV["discover"] and time < EV["second"])) else "soldier_point_up",
-		Vector3(-1.35, 0, 0.85), false, idle(time, 0.4), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 1.04, 1.10)
+		Vector3(-1.55, 0, lerpf(0.55, 2.35, close_u)), false, idle(time, 0.4), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 1.10, lerpf(1.02, 1.16, close_u))
 	place("s2", "soldier_kneel_inspect" if time > EV["soldiers"] else "soldier_shocked",
-		Vector3(1.85, 0, 0.55), true, idle(time, 1.7), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 0.92, 1.02)
+		Vector3(1.95, 0, lerpf(0.35, 2.05, close_u)), true, idle(time, 1.7), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 1.0, lerpf(0.98, 1.10, close_u))
 	# s3 walks in from truck during soldiers beat
 	var walk_u := clamp01((time - EV["soldiers"] + 1.6) / 3.4)
-	var s3x := lerpf(-5.6, -2.25, ease_out(walk_u))
+	var s3x := lerpf(-5.2, -3.05, ease_out(walk_u))
 	var s3pose := "soldier_stand"
 	if walk_u > 0.02 and walk_u < 0.98:
 		s3pose = "soldier_walk1" if int(walk_u * 14.0) % 2 == 0 else "soldier_walk2"
 	elif time > EV["discover"]:
 		s3pose = "soldier_shocked"
-	place("s3", s3pose, Vector3(s3x, 0, 2.75), false, absf(sin(walk_u * 22.0)) * 0.03 if walk_u < 0.98 else idle(time, 2.9),
+	place("s3", s3pose, Vector3(s3x, 0, 3.15), false, absf(sin(walk_u * 22.0)) * 0.03 if walk_u < 0.98 else idle(time, 2.9),
 		1.0, time > EV["caught"] - 2.2 and (time < EV["second"] or time > EV["strongest"]), 0.0, 0.97, 1.05)
 	# s4 guards crater, s5 at document desk, s6 wreckage observer
 	place("s4", "soldier_shocked" if (time > EV["mud"] and time < EV["mud"] + 2.2) else "soldier_stand",
 		Vector3(18.35, 0, 2.15), false, idle(time, 4.1), 1.0, time > EV["second"] - 1.0 and time < EV["years"] + 1.0, 0.0, 0.95, 1.06)
 	place("s5", "soldier_point_up" if time > EV["document"] else "soldier_stand",
-		Vector3(25.65, 0, 0.55), false, idle(time, 5.3), 1.0, time > EV["years"] - 0.8 and time < EV["strongest"], 2.0, 1.02, 1.12)
+		Vector3(26.35, 0, -1.85), false, idle(time, 5.3), 1.0, time > EV["years"] - 0.8 and time < EV["strongest"], 2.0, 1.08, 1.16)
 	place("s6", "soldier_point_up", Vector3(-15.8, 0, -1.6), true, idle(time, 6.2), 1.0,
 		time > EV["date"] and time < EV["disaster"] + 0.8)
 

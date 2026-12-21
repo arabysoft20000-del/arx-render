@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Fetch Godot + CC0 Poly Haven PBR/models + decode sprites & GLB models (base64 in repo).
+# Fetch Godot + CC0 Poly Haven/ambientCG + Megascans (ephemeral) + decode sprites & GLB models.
+# Megascans: Fab Standard License, manifest-only in repo, fetched fresh per run,
+# deleted by workflow cleanup before cache save. No asset files committed.
 # No voice, no captions/audio in this public repo; compositing stays local.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -40,6 +42,18 @@ for b64 in sprites/models/*/*.glb.gz.b64; do
   mkdir -p "$(dirname "$out")"
   base64 -d "$b64" | gunzip -c > "$out"
 done
+# ambientCG CC0 PavingStones036 (Hiroshima street): zip fetch, maps only
+if [ ! -s project/assets/pbr_ambient/PavingStones036_1K-JPG_Color.jpg ]; then
+  mkdir -p project/assets/pbr_ambient
+  curl -fsSL --retry 3 -o /tmp/PavingStones036.zip \
+    "https://ambientcg.com/get?file=PavingStones036_1K-JPG.zip"
+  unzip -o -q -j /tmp/PavingStones036.zip \
+    "PavingStones036_1K-JPG_Color.jpg" "PavingStones036_1K-JPG_NormalGL.jpg" \
+    "PavingStones036_1K-JPG_Roughness.jpg" "PavingStones036_1K-JPG_AmbientOcclusion.jpg" \
+    -d project/assets/pbr_ambient
+fi
+# Megascans photogrammetry (ephemeral, manifest-only; fallback-safe)
+python3 ci/fetch-megascans.py
 # Force fresh import: cached .godot may belong to the cafe project
 rm -rf project/.godot
 echo "Fetch OK"

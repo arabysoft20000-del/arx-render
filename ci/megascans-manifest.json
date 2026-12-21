@@ -1,0 +1,68 @@
+[
+ {
+  "slug": "bricks_rubble",
+  "uid": "6d936f2a-761e-49b2-aa0e-820697572e50",
+  "title": "Bricks Rubble",
+  "seller": "Quixel Megascans",
+  "format": "gltf",
+  "tier": "low",
+  "license": "Fab Standard License (Personal+Professional free)",
+  "eula_accepted": "2026-12-21",
+  "dest": "project/assets/megascans/bricks_rubble"
+ },
+ {
+  "slug": "concrete_rubble_pile",
+  "uid": "aa404374-059d-4bab-9e0e-cc0ee6ff8c0f",
+  "title": "Concrete Rubble Pile",
+  "seller": "Quixel Megascans",
+  "format": "gltf",
+  "tier": "low",
+  "license": "Fab Standard License (Personal+Professional free)",
+  "eula_accepted": "2026-12-21",
+  "dest": "project/assets/megascans/concrete_rubble_pile"
+ },
+ {
+  "slug": "jp_street_curb",
+  "uid": "b1ebd2de-c2dd-4991-990f-8efd859f53ff",
+  "title": "Urban Japanese Street Curb Concrete Modular",
+  "seller": "Quixel Megascans",
+  "format": "gltf",
+  "tier": "low",
+  "license": "Fab Standard License (Personal+Professional free)",
+  "eula_accepted": "2026-12-21",
+  "dest": "project/assets/megascans/jp_street_curb"
+ },
+ {
+  "slug": "dry_grass",
+  "uid": "472c99c7-2d67-4190-9ad4-3bb04cfc80f3",
+  "title": "Dry Grass",
+  "seller": "Quixel Megascans",
+  "format": "gltf",
+  "tier": "low",
+  "license": "Fab Standard License (Personal+Professional free)",
+  "eula_accepted": "2026-12-21",
+  "dest": "project/assets/megascans/dry_grass"
+ },
+ {
+  "slug": "forest_boulder",
+  "uid": "f8597ba8-291d-4a41-9452-0fb1598736ec",
+  "title": "Forest Boulder",
+  "seller": "Quixel Megascans",
+  "format": "gltf",
+  "tier": "low",
+  "license": "Fab Standard License (Personal+Professional free)",
+  "eula_accepted": "2026-12-21",
+  "dest": "project/assets/megascans/forest_boulder"
+ },
+ {
+  "slug": "dead_shrubs",
+  "uid": "d8fbec55-5d03-41ba-bce3-1c7ee42512a4",
+  "title": "Dead Shrubs",
+  "seller": "Quixel Megascans",
+  "format": "gltf",
+  "tier": "low",
+  "license": "Fab Standard License (Personal+Professional free)",
+  "eula_accepted": "2026-12-21",
+  "dest": "project/assets/megascans/dead_shrubs"
+ }
+]
