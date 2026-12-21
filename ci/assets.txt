@@ -1,10 +1,4 @@
 https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_sand/aerial_sand_diff_2k.jpg project/assets/pbr/aerial_sand_diff_2k.jpg
 https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_sand/aerial_sand_nor_gl_2k.jpg project/assets/pbr/aerial_sand_nor_gl_2k.jpg
-https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_03/rock_face_03_diff_2k.jpg project/assets/pbr/rock_face_03_diff_2k.jpg
-https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_03/rock_face_03_nor_gl_2k.jpg project/assets/pbr/rock_face_03_nor_gl_2k.jpg
-https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandstone_blocks_08/sandstone_blocks_08_diff_2k.jpg project/assets/pbr/sandstone_blocks_08_diff_2k.jpg
-https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandstone_blocks_08/sandstone_blocks_08_nor_gl_2k.jpg project/assets/pbr/sandstone_blocks_08_nor_gl_2k.jpg
 https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_brown_planks/weathered_brown_planks_diff_2k.jpg project/assets/pbr/weathered_brown_planks_diff_2k.jpg
 https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_brown_planks/weathered_brown_planks_nor_gl_2k.jpg project/assets/pbr/weathered_brown_planks_nor_gl_2k.jpg
-https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/denim_fabric/denim_fabric_diff_2k.jpg project/assets/pbr/denim_fabric_diff_2k.jpg
-https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/denim_fabric/denim_fabric_nor_gl_2k.jpg project/assets/pbr/denim_fabric_nor_gl_2k.jpg
