@@ -104,6 +104,11 @@ jobs:
             segment.mp4
             timing.json
           retention-days: 7
+      - name: Cleanup Megascans (license: no stored copies)
+        if: always()
+        run: |
+          rm -rf project/assets/megascans project/.godot
+          echo "Megascans ephemeral assets deleted before cache save"
   merge:
     name: merge + results
     needs: render
