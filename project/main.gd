@@ -264,6 +264,71 @@ func load_mega(parent: Node3D, path: String, pos: Vector3, rot_y := 0.0, scl := 
 			stack.append(c)
 	return wrap
 
+var kit_cache := {}
+func kit_piece(parent: Node3D, path: String, idx: int, pos: Vector3, rot_y := 0.0, scl := Vector3.ONE) -> Node3D:
+	# One piece from a Megascans modular kit (pieces stacked at origin, facade +Z,
+	# origin bottom-left). Duplicate wanted MeshInstance3D into a holder.
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation_degrees.y = rot_y
+	holder.scale = scl
+	parent.add_child(holder)
+	var full := "res://assets/megascans/" + path
+	if not ResourceLoader.exists(full):
+		push_warning("kit missing (fetch fallback): " + path)
+		return holder
+	if not kit_cache.has(path):
+		var ps: PackedScene = load(full)
+		if ps == null:
+			return holder
+		var inst := ps.instantiate()
+		var pieces: Array = []
+		var stack: Array = [inst]
+		while stack.size() > 0:
+			var n: Node = stack.pop_back()
+			if n is MeshInstance3D and not ("_LOD1" in n.name or "_LOD2" in n.name or "_LOD3" in n.name):
+				pieces.append(n)
+			for c in n.get_children():
+				stack.append(c)
+		pieces.reverse()
+		kit_cache[path] = pieces
+	var pieces2: Array = kit_cache[path]
+	if idx < pieces2.size():
+		holder.add_child((pieces2[idx] as Node).duplicate())
+	return holder
+
+func mega_building(parent: Node3D, pos: Vector3, rot_y: float, scl: float, variant: int) -> void:
+	# Assembled Megascans modular building ~8m wide, facade +Z, depth to z=-5.
+	var b := Node3D.new()
+	b.position = pos
+	b.rotation_degrees.y = rot_y
+	b.scale = Vector3.ONE * scl
+	parent.add_child(b)
+	var gf := "modular_ground_floor/vb3hcbpdw_tier_3.gltf"
+	var ff := "modular_first_floor/ulxqchsdw_tier_3.gltf"
+	var rf := "modular_roof/vjrxedtdw_tier_3.gltf"
+	var wl := "modular_wall/vjtadajdw_tier_3.gltf"
+	if variant % 2 == 0:
+		kit_piece(b, gf, 1, Vector3(-4, 0, 0))
+		kit_piece(b, gf, 2, Vector3(0, 0, 0))
+	else:
+		kit_piece(b, gf, 0, Vector3(-4, 0, 0))
+		kit_piece(b, gf, 3, Vector3(1, 0, 0))
+		kit_piece(b, gf, 2, Vector3(1.5, 0, 0))
+	for i in range(4):
+		kit_piece(b, ff, (i + variant) % 2, Vector3(-4 + i * 2, 4, 0))
+	# sides + back from wall kit
+	kit_piece(b, wl, 3, Vector3(-4, 0, 0), -90.0, Vector3(1.43, 1.33, 1))
+	kit_piece(b, wl, 4, Vector3(4, 0, -5), 90.0, Vector3(1.43, 1.33, 1))
+	kit_piece(b, wl, 3, Vector3(4, 0, -5), 180.0, Vector3(2.3, 1.33, 1))
+	kit_piece(b, wl, 4, Vector3(-4, 4, 0), -90.0, Vector3(1.43, 1.17, 1))
+	kit_piece(b, wl, 3, Vector3(4, 4, -5), 90.0, Vector3(1.43, 1.17, 1))
+	kit_piece(b, wl, 4, Vector3(4, 4, -5), 180.0, Vector3(2.3, 1.17, 1))
+	# mansard roof squashed to ~2.5m
+	tint_model(b, Color(0.88, 0.80, 0.70), 0.9)
+	for i in range(4):
+		tint_model(kit_piece(b, rf, 0 if (i == 1 and variant % 2 == 0) else 1, Vector3(-4 + i * 2, 7.5, 0.05), 0.0, Vector3(1, 0.45, 1)), Color(0.55, 0.48, 0.42), 0.92)
+
 func make_actor(parent: Node3D, key: String) -> void:
 	var s := Sprite3D.new()
 	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
@@ -638,11 +703,20 @@ func build_city(parent: Node3D) -> void:
 		var hz := -0.4 - row * 2.6 + hashf(i, 112) * 0.4
 		if absf(hx + 3.5) < 1.4 or absf(hx - 4.5) < 1.4:
 			continue
+		if row < 2 and i % 2 == 0:
+			continue # round4 mega hero row owns the front
 		if row >= 3 and i % 3 == 0:
 			# real model houses in the back rows, varied scale/turn, muted warm tint
 			load_model(city_group, "quaternius_house/quaternius_house.glb", Vector3(hx, 0, hz), hashf(i, 116) * 24.0 - 12.0, 0.52 + hashf(i, 117) * 0.30, Color(0.74, 0.66, 0.58), 0.9)
 		else:
 			jp_house(city_group, Vector3(hx, 0, hz), 1.75 + hashf(i, 113) * 0.55, 1.45 + hashf(i, 114) * 1.15, hashf(i, 115) * 10.0 - 5.0, walls[i % 3])
+	# ROUND4: assembled Megascans modular buildings — hero row near street
+	mega_building(city_group, Vector3(-7.5, 0, -1.2), 4.0, 0.62, 0)
+	mega_building(city_group, Vector3(1.8, 0, -1.6), -3.0, 0.58, 1)
+	mega_building(city_group, Vector3(9.5, 0, -2.0), 6.0, 0.66, 2)
+	mega_building(city_group, Vector3(-11.5, 0, -6.5), 10.0, 0.72, 3)
+	mega_building(city_group, Vector3(6.0, 0, -7.0), -6.0, 0.78, 4)
+	mega_building(city_group, Vector3(-2.0, 0, -8.5), 2.0, 0.85, 5)
 	# taller city blocks behind the wooden houses (dense skyline, lit windows)
 	for i in range(30):
 		var bx := -14.0 + (i % 10) * 3.1 + hashf(i, 121) * 0.8
@@ -726,10 +800,10 @@ func build_city(parent: Node3D) -> void:
 		cyl(city_group, Vector3(cx2, 1.1, 2.9), 0.09, 2.2, MAT["bark"], Vector3(0, 0, 4), 8)
 		beam(city_group, Vector3(cx2, 1.9, 2.9), Vector3(cx2 - 0.7, 2.9, 2.75), 0.05, MAT["bark"], 6)
 		beam(city_group, Vector3(cx2, 2.0, 2.9), Vector3(cx2 + 0.75, 3.05, 3.05), 0.05, MAT["bark"], 6)
-		for ci in range(16):
+		for ci in range(26):
 			var co := Vector3((hashf(i * 16 + ci, 141) - 0.5) * 1.9, 2.45 + hashf(i * 16 + ci, 142) * 1.05, 2.9 + (hashf(i * 16 + ci, 143) - 0.5) * 1.1)
-			var cs := 0.34 + hashf(i * 16 + ci, 144) * 0.42
-			sph(city_group, Vector3(cx2, 0, 0) + co, Vector3(cs * 1.3, cs * 0.8, cs * 1.3), std(Color(0.78, 0.46, 0.54) if ci % 3 else Color(0.55, 0.42, 0.38), 0.97))
+			var cs := 0.20 + hashf(i * 26 + ci, 144) * 0.26
+			sph(city_group, Vector3(cx2, 0, 0) + co, Vector3(cs * 1.3, cs * 0.8, cs * 1.3), std(Color(0.72, 0.52, 0.56) if ci % 3 else Color(0.58, 0.48, 0.44), 0.97))
 	# torii gate on river bank
 	var torii := Node3D.new()
 	torii.position = Vector3(0.6, 0, 3.1)
@@ -772,6 +846,13 @@ func _ready() -> void:
 	range_frame = range_from
 	if FileAccess.file_exists("res://assets/chars/meta.json"):
 		meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/chars/meta.json"))
+	if meta.is_empty():
+		# Embedded fallback: round-3 plate lost ALL characters because meta.json
+		# never reached CI. Never again — poses/heights baked in as safety net.
+		for k in ["soldier_stand","soldier_shocked","soldier_point_up","soldier_walk1","soldier_walk2","soldier_back"]:
+			meta[k] = {"h": 1.72, "feet_frac": 0.9938}
+		meta["soldier_kneel_inspect"] = {"h": 1.25, "feet_frac": 0.9938}
+	if true:
 		for k in meta.keys():
 			var img := Image.load_from_file(ProjectSettings.globalize_path("res://assets/chars/" + k + ".png"))
 			if img:
@@ -1058,6 +1139,9 @@ func _ready() -> void:
 	farm_lamp.light_energy = 0.6
 	farm_lamp.omni_range = 8.0
 	root.add_child(farm_lamp)
+	# ROUND4 farmhouse: Megascans modular building + gable pediment (x0.01 cm kit)
+	mega_building(root, Vector3(-13.5, 0, -17.5), 16.0, 0.55, 1)
+	kit_piece(root, "modular_gable/SM_xgnnchvdw_tier_3.gltf", 0, Vector3(-15.6, 4.1, -15.9), 16.0, Vector3.ONE * 0.01)
 	# big barn model + silo
 	load_model(root, "quaternius_big_barn/quaternius_big_barn.glb", Vector3(25.0, 0, -25.0), -12.0, 0.92, Color(0.68, 0.60, 0.57), 0.94)
 	cyl(root, Vector3(30.6, 3.4, -26.2), 1.25, 6.8, MAT["silo"], Vector3.ZERO, 20)
@@ -1454,7 +1538,7 @@ const CAM_KEYS := [
 	[20.15, Vector3(-7.5, 4.6, 8.6), Vector3(-1.2, 6.6, -2.0), 54.0],
 	[20.9, Vector3(-4.9, 3.6, 10.6), Vector3(-1.3, 5.8, -1.6), 54.0],
 	[22.2, Vector3(-2.9, 2.0, 10.2), Vector3(-0.1, 2.35, -0.4), 54.0],
-	[23.6, Vector3(2.4, 1.95, 10.4), Vector3(-0.4, 2.15, -0.2), 54.0],
+	[23.6, Vector3(1.6, 1.8, 9.4), Vector3(-0.3, 1.85, -0.2), 54.0],
 	[25.2, Vector3(4.6, 1.8, 8.6), Vector3(-0.4, 2.05, -0.3), 52.0],
 	[26.8, Vector3(2.2, 2.8, 4.2), Vector3(0.55, 3.55, -0.7), 46.0],
 	[28.4, Vector3(0.6, 3.1, 3.6), Vector3(0.55, 3.55, -0.7), 44.0],
@@ -1464,8 +1548,8 @@ const CAM_KEYS := [
 	[34.0, Vector3(14.8, 2.8, 6.0), Vector3(17.0, 0.8, -1.5), 48.0],
 	[35.6, Vector3(19.6, 2.0, 5.2), Vector3(17.0, 1.0, -0.6), 50.0],
 	[37.6, Vector3(22.5, 2.6, 6.5), Vector3(26.0, 1.8, -3.0), 52.0],
-	[39.4, Vector3(22.9, 2.35, 5.6), Vector3(26.5, 1.45, -2.4), 54.0],
-	[40.8, Vector3(24.5, 2.2, 4.4), Vector3(26.9, 1.30, -2.7), 50.0],
+	[39.4, Vector3(23.3, 2.2, 4.7), Vector3(26.35, 1.30, -2.2), 54.0],
+	[40.8, Vector3(24.5, 2.2, 3.9), Vector3(26.9, 1.30, -2.7), 50.0],
 	[41.6, Vector3(26.1, 2.25, 4.7), Vector3(29.3, 1.8, -1.4), 52.0],
 	[42.6, Vector3(26.8, 2.0, 4.8), Vector3(30.15, 1.60, -1.1), 50.0],
 	[44.6, Vector3(27.0, 1.95, 4.5), Vector3(30.15, 1.58, -1.1), 50.0],
@@ -1760,23 +1844,23 @@ func _update(time: float) -> void:
 	var close_u := clamp01((time - EV["caught"]) / 1.2) * (1.0 - clamp01((time - EV["strongest"]) / 1.0))
 	place("s1", "soldier_shocked" if (hook_shock or (time > EV["discover"] and time < EV["second"])) else "soldier_point_up",
 		Vector3(-1.55, 0, lerpf(0.55, 2.35, close_u)), false, idle(time, 0.4), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 1.10, lerpf(1.02, 1.16, close_u))
-	place("s2", "soldier_kneel_inspect" if time > EV["soldiers"] else "soldier_shocked",
-		Vector3(1.95, 0, lerpf(0.35, 2.05, close_u)), true, idle(time, 1.7), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 1.0, lerpf(0.98, 1.10, close_u))
+	place("s2", "soldier_kneel_inspect" if time > EV["discover"] else "soldier_shocked",
+		Vector3(1.75, 0, lerpf(0.35, 2.45, close_u)), true, idle(time, 1.7), 1.0, time < EV["second"] or time > EV["strongest"], 0.0, 1.0, lerpf(0.98, 1.22, close_u))
 	# s3 walks in from truck during soldiers beat
-	var walk_u := clamp01((time - EV["soldiers"] + 1.6) / 3.4)
-	var s3x := lerpf(-5.2, -3.05, ease_out(walk_u))
+	var walk_u := clamp01((time - EV["soldiers"] + 2.4) / 2.8)
+	var s3x := lerpf(-5.2, -2.85, ease_out(walk_u))
 	var s3pose := "soldier_stand"
 	if walk_u > 0.02 and walk_u < 0.98:
 		s3pose = "soldier_walk1" if int(walk_u * 14.0) % 2 == 0 else "soldier_walk2"
 	elif time > EV["discover"]:
 		s3pose = "soldier_shocked"
-	place("s3", s3pose, Vector3(s3x, 0, 3.15), false, absf(sin(walk_u * 22.0)) * 0.03 if walk_u < 0.98 else idle(time, 2.9),
+	place("s3", s3pose, Vector3(s3x, 0, 3.3), false, absf(sin(walk_u * 22.0)) * 0.03 if walk_u < 0.98 else idle(time, 2.9),
 		1.0, time > EV["caught"] - 2.2 and (time < EV["second"] or time > EV["strongest"]), 0.0, 0.97, 1.05)
 	# s4 guards crater, s5 at document desk, s6 wreckage observer
 	place("s4", "soldier_shocked" if (time > EV["mud"] and time < EV["mud"] + 2.2) else "soldier_stand",
 		Vector3(18.35, 0, 2.15), false, idle(time, 4.1), 1.0, time > EV["second"] - 1.0 and time < EV["years"] + 1.0, 0.0, 0.95, 1.06)
 	place("s5", "soldier_point_up" if time > EV["document"] else "soldier_stand",
-		Vector3(26.35, 0, -1.85), false, idle(time, 5.3), 1.0, time > EV["years"] - 0.8 and time < EV["strongest"], 2.0, 1.08, 1.16)
+		Vector3(26.15, 0, -1.30), false, idle(time, 5.3), 1.0, time > EV["years"] - 0.8 and time < EV["strongest"], 2.0, 1.08, 1.26)
 	place("s6", "soldier_point_up", Vector3(-15.8, 0, -1.6), true, idle(time, 6.2), 1.0,
 		time > EV["date"] and time < EV["disaster"] + 0.8)
 

@@ -64,5 +64,60 @@
   "license": "Fab Standard License (Personal+Professional free)",
   "eula_accepted": "2026-12-21",
   "dest": "project/assets/megascans/dead_shrubs"
+ },
+ {
+  "slug": "modular_ground_floor",
+  "uid": "812cc857-34d4-44b6-b079-8088eaa3d66f",
+  "title": "Modular Building Ground Floor Kit",
+  "seller": "Quixel Megascans",
+  "format": "gltf",
+  "tier": "low",
+  "license": "Fab Standard License (Personal+Professional free)",
+  "eula_accepted": "2026-12-21",
+  "dest": "project/assets/megascans/modular_ground_floor"
+ },
+ {
+  "slug": "modular_first_floor",
+  "uid": "98df7c2c-1e6a-4852-9747-376f19153a44",
+  "title": "Modular Building 1st Floor Kit",
+  "seller": "Quixel Megascans",
+  "format": "gltf",
+  "tier": "low",
+  "license": "Fab Standard License (Personal+Professional free)",
+  "eula_accepted": "2026-12-21",
+  "dest": "project/assets/megascans/modular_first_floor"
+ },
+ {
+  "slug": "modular_roof",
+  "uid": "c2cb654f-dd5f-4e91-8957-4c1308fa9c7c",
+  "title": "Modular Building Roof Kit",
+  "seller": "Quixel Megascans",
+  "format": "gltf",
+  "tier": "low",
+  "license": "Fab Standard License (Personal+Professional free)",
+  "eula_accepted": "2026-12-21",
+  "dest": "project/assets/megascans/modular_roof"
+ },
+ {
+  "slug": "modular_wall",
+  "uid": "88e47d34-b536-4149-81cc-39820764e630",
+  "title": "Modular Building Wall Kit",
+  "seller": "Quixel Megascans",
+  "format": "gltf",
+  "tier": "low",
+  "license": "Fab Standard License (Personal+Professional free)",
+  "eula_accepted": "2026-12-21",
+  "dest": "project/assets/megascans/modular_wall"
+ },
+ {
+  "slug": "modular_gable",
+  "uid": "67e9797d-7fb9-4788-b7f0-2e1e30fc3de9",
+  "title": "Urban Modular Building Gable",
+  "seller": "Quixel Megascans",
+  "format": "gltf",
+  "tier": "low",
+  "license": "Fab Standard License (Personal+Professional free)",
+  "eula_accepted": "2026-12-21",
+  "dest": "project/assets/megascans/modular_gable"
  }
 ]
