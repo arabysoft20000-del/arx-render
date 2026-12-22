@@ -744,6 +744,7 @@ func building30() -> void:
 	# Warm lower/edge rooms, cold blue middle rooms — literal story analogy.
 	# Camera can push into Building30Cutaway to fill frame for the analogy beat.
 	var b := node3d(self, Vector3(4.6, 0, -1.62), "Building30Cutaway")
+	building_street(b)
 	B(b, Vector3(0, 1.58, -0.16), Vector3(0.66, 3.16, 0.3), M["tower"], Vector3.ZERO, "TowerBody")
 	B(b, Vector3(0, 1.58, 0.005), Vector3(0.56, 3.02, 0.03), std(Color(0.42, 0.38, 0.32), 0.9), Vector3.ZERO, "CutawayBack")
 	B(b, Vector3(-0.315, 1.58, 0.03), Vector3(0.05, 3.16, 0.1), M["tower"])
@@ -795,6 +796,7 @@ func building30() -> void:
 	B(resident, Vector3(0, 0.005, -0.035), Vector3(0.17, 0.06, 0.02), std(Color(0.3, 0.42, 0.58), 0.9))
 	S(resident, Vector3(0, 0.035, 0.01), Vector3(0.075, 0.09, 0.06), std(Color(0.25, 0.38, 0.62), 0.85))
 	S(resident, Vector3(0, 0.105, 0.01), Vector3(0.062, 0.062, 0.062), std(Color(0.92, 0.92, 0.9), 0.6))
+	B(resident, Vector3(0, 0.01, 0.045), Vector3(0.13, 0.09, 0.03), std(Color(0.55, 0.62, 0.78), 0.95), Vector3(0, 0, 4))
 	for i in range(3):
 		var wm := StandardMaterial3D.new()
 		wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -807,6 +809,99 @@ func building30() -> void:
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.visible = false
 		wave_nodes.append(ring)
+
+func building_street(b: Node3D) -> void:
+	# v8 GROUNDING (indal: «العماره وقفه علي الهواء»): the cutaway tower now
+	# stands on a real street set — foundation plinth, sidewalk, curb, road
+	# with lane dashes, streetlights, trees, neighbours, sky backdrop, and a
+	# large soft contact shadow. Nothing floats; base meets pavement.
+	var asphalt := std(Color(0.23, 0.24, 0.26), 0.96)
+	var pavement := std(Color(0.55, 0.53, 0.5), 0.94)
+	var pavement_d := std(Color(0.46, 0.44, 0.42), 0.94)
+	# sky backdrop behind tower (gradient bands, hazy)
+	B(b, Vector3(0, 3.4, -2.9), Vector3(11, 3.4, 0.05), emis(Color(0.34, 0.46, 0.64), 0.16))
+	B(b, Vector3(0, 1.55, -2.88), Vector3(11, 1.1, 0.05), emis(Color(0.52, 0.6, 0.72), 0.15))
+	B(b, Vector3(0, 0.55, -2.86), Vector3(11, 1.0, 0.05), emis(Color(0.7, 0.66, 0.58), 0.13))
+	for ci in range(4):
+		var cm := std(Color(0.9, 0.91, 0.93, 0.32), 1.0)
+		cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var cl := S(b, Vector3(-2.4 + ci * 1.7, 3.9 - (ci % 2) * 0.55, -2.7), Vector3(1.5, 0.16, 0.06), cm)
+		cl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# ground slab (city block) + foundation plinth the tower sits IN
+	B(b, Vector3(0, -0.06, 0.9), Vector3(11, 0.12, 8.6), pavement_d, Vector3.ZERO, "CityGround")
+	B(b, Vector3(0, 0.045, -0.05), Vector3(1.15, 0.09, 0.95), std(Color(0.5, 0.47, 0.43), 0.92), Vector3.ZERO, "FoundationPlinth")
+	B(b, Vector3(0, 0.095, -0.05), Vector3(0.95, 0.02, 0.8), std(Color(0.58, 0.55, 0.5), 0.9))
+	soft_shadow(b, Vector3(0, 0.012, 0.12), 0.85, 0.55, 0.5)
+	soft_shadow(b, Vector3(0.25, 0.014, 0.35), 1.15, 0.7, 0.32)
+	# sidewalk in front of entrance, slab joints, curb, road, lane dashes
+	B(b, Vector3(0, 0.015, 0.85), Vector3(7.5, 0.03, 1.5), pavement, Vector3.ZERO, "Sidewalk")
+	for i in range(9):
+		B(b, Vector3(-3.2 + i * 0.8, 0.032, 0.85), Vector3(0.025, 0.006, 1.5), pavement_d)
+	B(b, Vector3(0, 0.045, 1.66), Vector3(7.5, 0.09, 0.14), std(Color(0.62, 0.6, 0.57), 0.9), Vector3.ZERO, "Curb")
+	B(b, Vector3(0, 0.005, 3.15), Vector3(7.5, 0.02, 2.9), asphalt, Vector3.ZERO, "Road")
+	for i in range(7):
+		B(b, Vector3(-3.0 + i * 1.0, 0.018, 3.15), Vector3(0.55, 0.006, 0.09), std(Color(0.85, 0.82, 0.7), 0.8))
+	B(b, Vector3(0, 0.017, 1.95), Vector3(7.5, 0.005, 0.07), std(Color(0.8, 0.78, 0.72), 0.8))
+	# manhole + drain grate on road/sidewalk edge
+	C(b, Vector3(-1.3, 0.02, 2.6), 0.22, 0.012, std(Color(0.32, 0.33, 0.35), 0.7, 0.4), Vector3.ZERO, 28)
+	for i in range(5):
+		B(b, Vector3(1.7, 0.035, 1.5 + i * 0.07), Vector3(0.4, 0.008, 0.035), M["steel_d"])
+	# neighbouring grounded blocks left/right (depth, lit windows)
+	for nb in [[-1.85, -0.55, 1.15, 2.1], [1.95, -0.7, 1.3, 2.55], [-3.1, -1.1, 1.2, 3.0]]:
+		var nx: float = nb[0]; var nz: float = nb[1]; var nw: float = nb[2]; var nh: float = nb[3]
+		B(b, Vector3(nx, nh * 0.5, nz), Vector3(nw, nh, 0.7), std(Color(0.52, 0.5, 0.48), 0.95))
+		B(b, Vector3(nx, nh + 0.03, nz), Vector3(nw + 0.08, 0.06, 0.78), std(Color(0.44, 0.42, 0.4), 0.95))
+		B(b, Vector3(nx, 0.05, nz + 0.2), Vector3(nw + 0.15, 0.1, 0.9), pavement_d)
+		soft_shadow(b, Vector3(nx, 0.012, nz + 0.55), nw * 0.62, 0.42, 0.4)
+		for row in range(int(nh / 0.24)):
+			for col in range(3):
+				var lit := (row * 4 + col * 3 + int(nx * 10.0)) % 5 == 0
+				B(b, Vector3(nx - nw * 0.3 + col * nw * 0.3, 0.3 + row * 0.24, nz + 0.356),
+					Vector3(0.13, 0.15, 0.015), emis(Color(1.0, 0.76, 0.42), 0.8) if lit else std(Color(0.2, 0.27, 0.36), 0.55))
+	# streetlights (pole + arm + warm lamp + pool of light on pavement)
+	for sx in [-1.55, 1.55]:
+		C(b, Vector3(sx, 0.85, 1.45), 0.035, 1.7, M["steel_d"], Vector3.ZERO, 14)
+		C(b, Vector3(sx, 0.06, 1.45), 0.11, 0.12, M["steel_d"], Vector3.ZERO, 16)
+		B(b, Vector3(sx, 1.72, 1.72), Vector3(0.05, 0.05, 0.6), M["steel_d"])
+		S(b, Vector3(sx, 1.68, 1.98), Vector3(0.16, 0.1, 0.22), emis(Color(1.0, 0.82, 0.52), 1.5))
+		omni(b, Vector3(sx, 1.6, 1.95), Color(1.0, 0.8, 0.52), 0.5, 2.6)
+		soft_shadow(b, Vector3(sx, 0.034, 1.45), 0.16, 0.13, 0.35)
+	# street trees in planters along sidewalk
+	for tx in [-2.5, -0.95, 0.95, 2.5]:
+		B(b, Vector3(tx, 0.09, 1.15), Vector3(0.42, 0.18, 0.42), M["terra"])
+		C(b, Vector3(tx, 0.5, 1.15), 0.045, 0.7, std(Color(0.36, 0.28, 0.2), 0.95), Vector3.ZERO, 12)
+		for j in range(5):
+			var a := j * 1.26 + tx
+			S(b, Vector3(tx + cos(a) * 0.2, 1.02 + 0.13 * sin(j * 1.9), 1.15 + sin(a) * 0.2),
+				Vector3(0.44, 0.38, 0.44), M["leaf"] if j % 2 == 0 else M["leaf_l"])
+		soft_shadow(b, Vector3(tx, 0.034, 1.18), 0.34, 0.28, 0.38)
+	# parked car on road (muted, grounded on wheels + shadow)
+	var car := node3d(b, Vector3(-2.15, 0, 2.45), "ParkedCar")
+	var car_m := std(Color(0.36, 0.44, 0.52), 0.32, 0.55)
+	B(car, Vector3(0, 0.34, 0), Vector3(1.65, 0.34, 0.72), car_m)
+	B(car, Vector3(-0.08, 0.62, 0), Vector3(0.9, 0.3, 0.66), car_m)
+	B(car, Vector3(-0.08, 0.64, 0), Vector3(0.82, 0.22, 0.68), M["glass_dark"])
+	B(car, Vector3(0.84, 0.36, 0.2), Vector3(0.04, 0.1, 0.18), emis(Color(1.0, 0.88, 0.6), 0.9))
+	B(car, Vector3(0.84, 0.36, -0.2), Vector3(0.04, 0.1, 0.18), emis(Color(1.0, 0.88, 0.6), 0.9))
+	B(car, Vector3(-0.84, 0.38, 0.2), Vector3(0.04, 0.09, 0.18), emis(Color(0.85, 0.25, 0.2), 0.8))
+	B(car, Vector3(-0.84, 0.38, -0.2), Vector3(0.04, 0.09, 0.18), emis(Color(0.85, 0.25, 0.2), 0.8))
+	for wx in [-0.55, 0.55]:
+		for wz in [-0.36, 0.36]:
+			C(car, Vector3(wx, 0.17, wz), 0.17, 0.09, M["black"], Vector3(90, 0, 0), 24)
+			C(car, Vector3(wx, 0.17, wz * 1.02), 0.085, 0.1, M["chrome"], Vector3(90, 0, 0), 18)
+	soft_shadow(b, Vector3(-2.15, 0.02, 2.45), 0.95, 0.48, 0.45)
+	# bollards + bench + bin near entrance
+	for bx in [-0.75, 0.75]:
+		C(b, Vector3(bx, 0.22, 1.35), 0.055, 0.44, M["steel_d"], Vector3.ZERO, 16)
+		S(b, Vector3(bx, 0.46, 1.35), Vector3(0.11, 0.08, 0.11), M["chrome"])
+	B(b, Vector3(1.15, 0.3, 0.55), Vector3(0.85, 0.06, 0.34), M["oak"])
+	B(b, Vector3(1.15, 0.52, 0.4), Vector3(0.85, 0.3, 0.05), M["oak"])
+	for lx in [0.82, 1.48]:
+		B(b, Vector3(lx, 0.14, 0.55), Vector3(0.06, 0.28, 0.3), M["black"])
+	soft_shadow(b, Vector3(1.15, 0.034, 0.55), 0.5, 0.26, 0.35)
+	C(b, Vector3(-1.15, 0.3, 0.55), 0.17, 0.6, M["sage"], Vector3.ZERO, 22, 0.15)
+	soft_shadow(b, Vector3(-1.15, 0.034, 0.55), 0.24, 0.2, 0.35)
+
 
 func pendants() -> void:
 	for x in [-1.0, 0.55]:
@@ -888,11 +983,37 @@ func timeline(tt: float) -> void:
 	elif tt < 4.5:
 		set_char("press_button", int((tt - 3.9) * 30.0))
 	elif tt < 8.6:
-		set_char("idle", int((tt - 4.5) * 30.0))
+		# v8 acting: impatient pacing, planted feet. Slow walk cycle 18f/15fps
+		# = 1.2s, root speed = stride 0.945/1.2 = 0.7875 m/s exactly.
+		var pace := press_spot + Vector3(-0.709, 0, 0.12)
+		if tt < 5.0:
+			set_char("idle", int((tt - 4.5) * 30.0))
+		elif tt < 5.9:
+			pos = press_spot.lerp(pace, clampf((tt - 5.0) / 0.9, 0.0, 1.0))
+			set_char("walk", int((tt - 5.0) * 15.0))
+		elif tt < 6.7:
+			pos = pace; set_char("idle", int((tt - 5.9) * 30.0))
+		elif tt < 7.6:
+			pos = pace.lerp(press_spot, clampf((tt - 6.7) / 0.9, 0.0, 1.0))
+			set_char("walk", int((tt - 6.7) * 15.0))
+		else:
+			set_char("press_button", int((tt - 7.6) * 30.0))
 	elif tt < 13.3:
-		set_char("shocked_cold_bite", int((tt - 8.6) * 30.0))
+		if tt < 9.4:
+			set_char("carry_bowl", int((tt - 8.6) * 30.0))
+		elif tt < 12.4:
+			set_char("shocked_cold_bite", int((tt - 9.4) * 30.0))
+		else:
+			set_char("idle", int((tt - 12.4) * 30.0))
 	elif tt < 19.4:
-		set_char("stir", int((tt - 13.3) * 30.0))
+		if tt < 15.5:
+			set_char("stir", int((tt - 13.3) * 30.0))
+		elif tt < 16.3:
+			set_char("shocked_cold_bite", int((tt - 15.5) * 30.0))
+		elif tt < 18.2:
+			set_char("stir", int((tt - 16.3) * 30.0))
+		else:
+			set_char("carry_bowl", int((tt - 18.2) * 30.0))
 	elif tt < 38.2:
 		set_char("idle", int((tt - 19.4) * 30.0))
 	elif tt < 39.754:
@@ -921,15 +1042,15 @@ func timeline(tt: float) -> void:
 		lean = lerpf(-2.2, -4.6, seg(tt, 3.9, 4.15)); pitch = -3.2
 	elif tt < 8.6:
 		var wt := tt - 4.5
-		lean = lerpf(-4.6, -2.2, seg(tt, 4.5, 5.0)) + 1.1 * sin(wt * 1.9)
+		lean = lerpf(-4.6, -2.2, seg(tt, 4.5, 5.0)) + 2.0 * sin(wt * 2.6)
 		pitch = -2.6 + 0.7 * sin(wt * 1.3)
 		var tap := (seg(tt, 5.4, 5.7) * (1.0 - seg(tt, 6.4, 6.7))
 			+ seg(tt, 7.6, 7.9) * (1.0 - seg(tt, 8.4, 8.6)))
 		bob = 0.011 * tap * absf(sin(wt * 11.0))
 		lean += 0.7 * tap * sin(wt * 11.0)
 	elif tt < 13.3:
-		bob = 0.035 * sin(clampf((tt - 11.7) / 0.35, 0.0, 1.0) * PI)
-		lean = 3.6 * seg(tt, 11.7, 12.0) + 0.8 * sin(tt * 2.2); pitch = 2.2
+		bob = 0.05 * sin(clampf((tt - 11.6) / 0.4, 0.0, 1.0) * PI)
+		lean = 5.2 * seg(tt, 11.6, 11.95) - 2.4 * seg(tt, 12.4, 13.0) + 1.4 * sin(tt * 5.0); pitch = 3.0
 	elif tt < 19.4:
 		lean = -1.8 + 1.0 * sin(tt * 1.7); pitch = -1.6
 	elif tt < 38.2:
@@ -940,8 +1061,15 @@ func timeline(tt: float) -> void:
 		lean = lerpf(-2.2, -4.6, seg(tt, 42.6, 42.9)); pitch = -3.2
 	else:
 		lean = -2.0 + 0.8 * sin(tt * 2.0); pitch = -2.0
+	# v8 squash-and-stretch + breathing (feet stay planted: y follows scale)
+	var squash := 1.0 + 0.012 * sin(tt * 2.1)
+	if tt > 11.55 and tt < 12.3:
+		squash = 1.0 + 0.07 * sin(clampf((tt - 11.55) / 0.75, 0.0, 1.0) * PI)
+	elif (tt > 4.05 and tt < 4.55) or (tt > 42.8 and tt < 43.3):
+		squash = 0.965
+	char_sprite.scale = Vector3(2.0 - squash, squash, 1.0)
 	char_tilt.rotation_degrees = Vector3(pitch, 0, lean)
-	char_sprite.position.y = 0.993 + bob
+	char_sprite.position.y = 0.993 * squash + bob
 	var sh := 1.0 - bob * 1.6
 	char_shadow_root.scale = Vector3(sh, 1.0, sh)
 	set_fridge_door(clampf(0.12 + 0.8 * seg(tt, 0.05, 0.55) - 0.75 * seg(tt, 1.3, 2.0)
@@ -980,8 +1108,9 @@ func timeline(tt: float) -> void:
 			var rs := 0.35 + 0.45 * ph
 			ring.scale = Vector3(rs, rs, rs)
 	if resident:
-		resident.position.x = 0.006 * sin(tt * 26.0) * seg(tt, 24.0, 25.0)
-		resident.rotation_degrees.z = 2.5 * sin(tt * 3.0) * seg(tt, 24.0, 25.0)
+		resident.position.x = 0.014 * sin(tt * 26.0) * seg(tt, 24.0, 25.0)
+		resident.position.y = 2.0 + 0.008 * absf(sin(tt * 13.0)) * seg(tt, 24.0, 25.0)
+		resident.rotation_degrees.z = 4.5 * sin(tt * 4.2) * seg(tt, 24.0, 25.0)
 	var keys := [
 		[0.0, Vector3(-0.75, 1.86, 5.55), Vector3(-0.75, 1.15, -1.90), 52.0],
 		[1.6, Vector3(-1.35, 1.62, 2.85), Vector3(-0.25, 1.08, -1.20), 48.0],
@@ -994,11 +1123,11 @@ func timeline(tt: float) -> void:
 		[13.3, Vector3(1.90, 1.55, 0.60), Vector3(0.60, 1.20, -2.00), 42.0],
 		[16.0, Vector3(1.20, 1.75, 2.00), Vector3(0.60, 1.20, -2.10), 46.0],
 		[19.4, Vector3(3.00, 1.80, 3.20), Vector3(4.00, 1.50, -1.60), 50.0],
-		[21.5, Vector3(4.60, 1.15, 3.40), Vector3(4.60, 1.35, -1.62), 48.0],
-		[24.5, Vector3(3.90, 1.40, 2.40), Vector3(4.60, 1.10, -1.62), 44.0],
+		[21.5, Vector3(4.35, 0.95, 4.60), Vector3(4.60, 1.25, -1.62), 50.0],
+		[24.5, Vector3(3.55, 1.05, 2.90), Vector3(4.60, 1.05, -1.62), 46.0],
 		[27.0, Vector3(5.20, 2.20, 2.40), Vector3(4.60, 2.00, -1.62), 44.0],
 		[30.0, Vector3(4.00, 1.90, 3.00), Vector3(4.60, 1.60, -1.62), 48.0],
-		[33.5, Vector3(5.10, 1.70, 3.60), Vector3(4.60, 1.58, -1.62), 50.0],
+		[33.5, Vector3(5.45, 1.35, 4.40), Vector3(4.60, 1.45, -1.62), 50.0],
 		[36.5, Vector3(3.20, 1.85, 3.40), Vector3(3.00, 1.40, -1.80), 50.0],
 		[39.0, Vector3(1.60, 1.70, 2.00), Vector3(0.20, 1.15, -1.60), 48.0],
 		[41.3, Vector3(-0.90, 1.65, 2.20), Vector3(-1.20, 1.15, -1.20), 46.0],
