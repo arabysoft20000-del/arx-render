@@ -1,5 +1,5 @@
 extends Node3D
-## Microwave V6 engine character mounted — rich Godot kitchen environment (EM Clips). V4 copy + guard fixes:
+## Microwave V7 real CC0 props + tower depth + softer light — rich Godot kitchen environment (EM Clips). V4 copy + guard fixes:
 ## stick arms/legs character (no sleeves/cuffs), door swing clear of character,
 ## hero framing keeps legs, softer cabinets/face, hazy gradient sky + lit tower,
 ## muted realistic props (no orange cylinders/cartoon pots).
@@ -128,7 +128,7 @@ func soft_shadow(p: Node3D, pos: Vector3, rx: float, rz: float, alpha := 0.3) ->
 # shared palette (refs: cream cabinets + oak trim, stainless appliances, beige tower)
 var M := {}
 func build_materials() -> void:
-	M["floor"] = pbr("weathered_brown_planks", Vector2(3.6, 3.6), Color(0.66, 0.58, 0.5))
+	M["floor"] = pbr("weathered_brown_planks", Vector2(3.6, 3.6), Color(0.84, 0.75, 0.64))
 	M["plaster"] = pbr("painted_plaster_wall", Vector2(2.4, 1.5), Color(0.78, 0.74, 0.66))
 	M["plaster_side"] = pbr("painted_plaster_wall", Vector2(2.0, 1.5), Color(0.72, 0.68, 0.6))
 	M["stone"] = pbr("painted_plaster_wall", Vector2(2.6, 0.9), Color(0.82, 0.8, 0.76), 0.4)
@@ -175,6 +175,7 @@ func _ready() -> void:
 	window_zone()
 	microwave()
 	props()
+	real_props()
 	building30()
 	pendants()
 	foreground()
@@ -201,22 +202,23 @@ func lighting() -> void:
 	env.background_color = Color(0.17, 0.2, 0.25)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.96, 0.9, 0.82)
-	env.ambient_light_energy = 0.19
+	env.ambient_light_energy = 0.27
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.74
+	env.tonemap_exposure = 0.79
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 0.97
-	env.adjustment_contrast = 1.03
-	env.adjustment_saturation = 1.02
+	env.adjustment_contrast = 1.0
+	env.adjustment_saturation = 0.98
 	env.glow_enabled = true; env.glow_intensity = 0.08; env.glow_strength = 0.45
 	we.environment = env; add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42, -28, 0)
-	sun.light_color = Color(1.0, 0.94, 0.86); sun.light_energy = 0.24
-	sun.shadow_enabled = true; sun.shadow_blur = 1.8
+	sun.light_color = Color(1.0, 0.94, 0.86); sun.light_energy = 0.17
+	sun.shadow_enabled = true; sun.shadow_blur = 3.2
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	add_child(sun)
-	var fill := omni(self, Vector3(0.0, 2.6, 0.6), Color(1.0, 0.9, 0.76), 0.32, 7.0, true)
+	var fill := omni(self, Vector3(0.0, 2.6, 0.6), Color(1.0, 0.9, 0.76), 0.4, 7.0, true)
+	omni(self, Vector3(-0.02, 2.62, -1.7), Color(0.88, 0.94, 1.0), 0.3, 4.5)  # soft window key
 	fill.shadow_blur = 1.4
 
 func room() -> void:
@@ -482,7 +484,8 @@ func distant_city(w: Node3D) -> void:
 					nb[1] - nb[4] * 0.42 + row * (nb[4] * 0.84 / nb[5]), nb[2] + 0.156),
 					Vector3(0.055, 0.032, 0.012), m)
 	# hero 30-floor tower: body + side depth + parapet + tank + antenna/beacon
-	var tw := node3d(ext, Vector3(0.38, -0.05, -1.05), "DistantTower30")
+	var tw := node3d(ext, Vector3(0.3, -0.02, -1.05), "DistantTower30")
+	tw.scale = Vector3(1.22, 1.14, 1.0)
 	var tw_mat := std(Color(0.56, 0.55, 0.52), 0.95)
 	var tw_side := std(Color(0.46, 0.46, 0.46), 0.95)
 	B(tw, Vector3(0, 0, 0), Vector3(0.36, 1.5, 0.24), tw_mat, Vector3.ZERO, "Tower30Body")
@@ -501,10 +504,19 @@ func distant_city(w: Node3D) -> void:
 			B(tw, Vector3(-0.135 + col * 0.09, y, 0.126), Vector3(0.052, 0.03, 0.012), m)
 		var sm: Material = lit_warm if floor_i % 4 == 1 else dark_win
 		B(tw, Vector3(0.196, y, 0.0), Vector3(0.012, 0.03, 0.08), sm)  # side-face windows
-	var haze := std(Color(0.62, 0.7, 0.82, 0.16), 1.0)
+	var haze := std(Color(0.62, 0.7, 0.82, 0.09), 1.0)
 	haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var hz := B(ext, Vector3(0.15, 0.15, -0.72), Vector3(2.6, 2.2, 0.02), haze, Vector3.ZERO, "AerialHaze")
 	hz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# v7 mid-depth tower left + far slab right: 3 parallax planes
+	var tw2 := node3d(ext, Vector3(-0.78, -0.28, -1.6), "MidTower")
+	B(tw2, Vector3(0, 0, 0), Vector3(0.4, 1.15, 0.26), std(Color(0.5, 0.52, 0.54), 0.95))
+	B(tw2, Vector3(0, 0.6, 0), Vector3(0.44, 0.04, 0.3), std(Color(0.44, 0.45, 0.47), 0.95))
+	for fl in range(18):
+		for col in range(4):
+			var mm: Material = lit_warm if (fl * 3 + col) % 7 == 0 else dark_win
+			B(tw2, Vector3(-0.14 + col * 0.09, -0.5 + fl * 0.058, 0.136), Vector3(0.05, 0.03, 0.012), mm)
+	B(ext, Vector3(1.55, -0.1, -2.1), Vector3(0.55, 1.5, 0.3), std(Color(0.58, 0.6, 0.62), 0.95))
 	# rooftop clutter + street trees at tower base
 	for i in range(4):
 		B(ext, Vector3(-0.9 + i * 0.55, -0.76, -1.25 - (i % 2) * 0.35),
@@ -693,6 +705,30 @@ func props() -> void:
 	soft_shadow(k, Vector3(-2.35, 0.006, -1.5), 0.36, 0.3, 0.32)
 	soft_shadow(k, Vector3(-2.3, 0.006, -0.55), 0.38, 0.32, 0.3)
 
+func real_model(path: String, pos: Vector3, rot_y := 0.0, scl := 1.0) -> void:
+	if not ResourceLoader.exists(path):
+		push_warning("REAL MODEL MISSING " + path); return
+	var ps: PackedScene = load(path)
+	var inst: Node3D = ps.instantiate()
+	inst.position = pos; inst.rotation_degrees.y = rot_y; inst.scale = Vector3.ONE * scl
+	add_child(inst)
+
+func real_props() -> void:
+	# Real CC0 Poly Haven models (fetched in CI via ci/assets.txt, license CC0),
+	# replacing cartoon-procedural read: kettle, brass pot, bowl+fruit, board,
+	# windowsill plant, foreground dining chair for staging depth.
+	var b := "res://assets/models/"
+	real_model(b + "vintage_electric_kettle/vintage_electric_kettle_1k.gltf", Vector3(-0.66, 0.995, -2.4), 24.0, 0.95)
+	real_model(b + "brass_pot_01/brass_pot_01_1k.gltf", Vector3(-1.14, 0.995, -2.08), 0.0, 1.0)
+	real_model(b + "wooden_bowl_02/wooden_bowl_02_1k.gltf", Vector3(-0.08, 0.995, -1.92), 0.0, 1.15)
+	real_model(b + "food_apple_01/food_apple_01_1k.gltf", Vector3(-0.14, 1.06, -1.94), 40.0, 1.0)
+	real_model(b + "food_apple_01/food_apple_01_1k.gltf", Vector3(-0.02, 1.06, -1.9), 160.0, 0.92)
+	real_model(b + "lemon/lemon_1k.gltf", Vector3(-0.08, 1.1, -1.98), 70.0, 1.0)
+	real_model(b + "wooden_cutting_board/wooden_cutting_board_1k.gltf", Vector3(0.22, 0.995, -2.44), -18.0, 1.0)
+	real_model(b + "potted_plant_04/potted_plant_04_1k.gltf", Vector3(0.34, 2.02, -2.5), 0.0, 0.9)
+	real_model(b + "dining_chair_02/dining_chair_02_1k.gltf", Vector3(2.25, 0.0, 0.95), -128.0, 1.0)
+	soft_shadow(self, Vector3(2.25, 0.006, 0.95), 0.34, 0.3, 0.3)
+
 func add_steam(pos: Vector3, r: float) -> void:
 	for i in range(3):
 		var sm := std(Color(1, 1, 1, 0.1 - i * 0.025), 1.0)
@@ -790,7 +826,7 @@ func man() -> void:
 	char_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED  # manual yaw in timeline():
 	# billboard mode ignores node rotation, which would kill the lean/pitch acting
 	char_sprite.shaded = false
-	char_sprite.modulate = Color(0.87, 0.85, 0.83)  # v6: face not brighter than room
+	char_sprite.modulate = Color(0.9, 0.88, 0.86)  # v6: face not brighter than room
 	char_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	char_sprite.alpha_scissor_threshold = 0.5
 	char_sprite.double_sided = true
@@ -888,7 +924,7 @@ func timeline(tt: float) -> void:
 		[1.6, Vector3(-1.35, 1.62, 2.85), Vector3(-0.25, 1.08, -1.20), 48.0],
 		[3.1, Vector3(0.92, 1.64, 0.62), Vector3(0.52, 1.12, -2.05), 46.0],
 		[4.6, Vector3(1.38, 1.60, 0.42), Vector3(0.78, 1.10, -2.05), 44.0],
-		[6.2, Vector3(1.78, 1.74, 1.42), Vector3(0.32, 1.18, -2.25), 50.0],
+		[6.2, Vector3(1.92, 1.82, 1.72), Vector3(0.18, 1.22, -2.3), 50.0],
 		[7.7, Vector3(1.95, 1.62, 0.28), Vector3(0.58, 1.12, -1.70), 46.0],
 		[8.9, Vector3(1.72, 1.56, 0.05), Vector3(0.60, 1.14, -1.65), 44.0],
 		[10.0, Vector3(1.82, 1.74, 1.30), Vector3(0.30, 1.12, -1.95), 50.0],

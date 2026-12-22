@@ -36,7 +36,7 @@ for b64 in sprites/chars/*.png.b64 sprites/gen/*.png.b64 sprites/gen/*.jpg.b64 s
   mkdir -p "$(dirname "$out")"
   base64 -d "$b64" > "$out"
 done
-# Verify microwave v6 engine character character sprites decoded (fail loud, character must not vanish)
+# Verify microwave v7 engine character character sprites decoded (fail loud, character must not vanish)
 for s in idle/idle_00 walk/walk_00 carry_bowl/carry_bowl_00 press_button/press_button_08 stir/stir_00 shocked_cold_bite/shocked_cold_bite_13; do
   sz=$(stat -c%s "project/assets/char/$s.png" 2>/dev/null || echo 0)
   echo "CHAR_SPRITE $s.png bytes=$sz"
@@ -44,7 +44,7 @@ for s in idle/idle_00 walk/walk_00 carry_bowl/carry_bowl_00 press_button/press_b
 done
 MW_COUNT=$(find project/assets/char -name '*.png' | wc -l)
 echo "MW_SPRITES $MW_COUNT"
-[ "$MW_COUNT" -eq 126 ] || { echo "EXPECTED 126 microwave v6 engine character sprites, got $MW_COUNT"; exit 1; }
+[ "$MW_COUNT" -eq 126 ] || { echo "EXPECTED 126 microwave v7 engine character sprites, got $MW_COUNT"; exit 1; }
 # Decode GLB models (gzip+base64 text in repo: Quaternius/Kenney CC0 + lightened Poly Haven hero tree)
 for b64 in sprites/models/*/*.glb.gz.b64; do
   [ -e "$b64" ] || continue
