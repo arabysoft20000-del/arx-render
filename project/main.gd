@@ -1,5 +1,9 @@
 extends Node3D
-## Microwave V2 — rich Godot kitchen environment (EM Clips).
+## Microwave V4 — rich Godot kitchen environment (EM Clips). V2 copy + guard fixes:
+## softer exposure, distant 30-floor tower geometry through a real window opening,
+## muted rug + layered soft contact shadows, bevels/handles/grout/wood-grain detail,
+## multi-angle moving camera (wide/track/OTS/close/window/reverse/shocked/pull),
+## press alignment to button row 2, watch acting (lean/foot-tap bob). No local render.
 ## Character (man.png Sprite3D) is UNCHANGED from microwave-hero.
 ## Named, animation-ready nodes: Fridge/FridgeDoorPivot, Microwave/MicrowaveDoorPivot,
 ## Microwave/Turntable, Building30Cutaway (transition zone, frame right).
@@ -8,8 +12,11 @@ extends Node3D
 ##         (final plate renders on GitHub; local render is check-only)
 
 var frames := 0
-var out_path := "/tmp/microwave-v2.png"
+var out_path := "/tmp/microwave-v4.png"
 var movie_mode := false
+var chunk_mode := false
+var from_frame := 0
+var to_frame := 0
 var cam_mode := "hero"
 var door_open := 0.0
 var fridge_open := 0.92
@@ -20,12 +27,13 @@ var turntable: Node3D
 var steam_nodes: Array = []
 var t := 0.0
 var hero_time := -1.0
-var from_frame := 0
-var to_frame := 0
-var chunk_mode := false
 var char_root: Node3D
 var char_sprite: Sprite3D
-var char_shadow: MeshInstance3D
+var char_tilt: Node3D
+var char_shadow_root: Node3D
+var mw_cavity_light: OmniLight3D
+var mw_panel_light: OmniLight3D
+var mw_dial: Node3D
 var cam_node: Camera3D
 var char_cache := {}
 
@@ -96,43 +104,66 @@ func omni(p: Node3D, pos: Vector3, c: Color, e: float, rng: float, shadow := fal
 func node3d(p: Node3D, pos: Vector3, nm: String) -> Node3D:
 	var n := Node3D.new(); n.position = pos; n.name = nm; p.add_child(n); return n
 
+# layered elliptical contact shadow: soft falloff, no hard blob edge
+func soft_shadow(p: Node3D, pos: Vector3, rx: float, rz: float, alpha := 0.3) -> Node3D:
+	var root := node3d(p, pos, "SoftShadow")
+	var layers := [[1.18, 0.32], [0.92, 0.42], [0.66, 0.55]]
+	for i in range(layers.size()):
+		var mi := MeshInstance3D.new(); var cm := CylinderMesh.new()
+		cm.top_radius = 1.0; cm.bottom_radius = 1.0; cm.height = 0.005; cm.radial_segments = 36
+		var m := StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(0.05, 0.04, 0.04, alpha * layers[i][1])
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cm.material = m; mi.mesh = cm
+		mi.scale = Vector3(rx * layers[i][0], 1.0, rz * layers[i][0])
+		mi.position = Vector3(0, 0.004 + i * 0.003, 0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	return root
+
 # shared palette (refs: cream cabinets + oak trim, stainless appliances, beige tower)
 var M := {}
 func build_materials() -> void:
-	M["floor"] = pbr("weathered_brown_planks", Vector2(3.2, 3.2), Color(0.8, 0.7, 0.6))
-	M["plaster"] = pbr("painted_plaster_wall", Vector2(2.4, 1.5), Color(0.9, 0.85, 0.76))
-	M["plaster_side"] = pbr("painted_plaster_wall", Vector2(2.0, 1.5), Color(0.84, 0.79, 0.7))
-	M["stone"] = pbr("painted_plaster_wall", Vector2(2.2, 0.8), Color(0.98, 0.96, 0.92), 0.35)
-	M["oak"] = pbr("dark_paneled_wood", Vector2(1.2, 0.5), Color(1.25, 0.98, 0.72), 0.7)
-	M["tower"] = pbr("sandstone_blocks_08", Vector2(1.0, 4.0), Color(1.05, 0.95, 0.82))
-	M["cream"] = std(Color(0.92, 0.88, 0.8), 0.42)
-	M["cream_d"] = std(Color(0.8, 0.76, 0.67), 0.5)
-	M["sage"] = std(Color(0.3, 0.44, 0.4), 0.55)
-	M["steel"] = std(Color(0.74, 0.77, 0.8), 0.3, 0.85)
-	M["steel_d"] = std(Color(0.4, 0.43, 0.47), 0.38, 0.75)
-	M["chrome"] = std(Color(0.88, 0.9, 0.92), 0.16, 0.95)
+	M["floor"] = pbr("weathered_brown_planks", Vector2(3.6, 3.6), Color(0.66, 0.58, 0.5))
+	M["plaster"] = pbr("painted_plaster_wall", Vector2(2.4, 1.5), Color(0.78, 0.74, 0.66))
+	M["plaster_side"] = pbr("painted_plaster_wall", Vector2(2.0, 1.5), Color(0.72, 0.68, 0.6))
+	M["stone"] = pbr("painted_plaster_wall", Vector2(2.6, 0.9), Color(0.82, 0.8, 0.76), 0.4)
+	M["oak"] = pbr("dark_paneled_wood", Vector2(1.2, 0.5), Color(1.05, 0.86, 0.64), 0.72)
+	M["oak_light"] = pbr("dark_paneled_wood", Vector2(0.8, 0.35), Color(1.3, 1.05, 0.78), 0.8)
+	M["oak_dark"] = pbr("dark_paneled_wood", Vector2(1.6, 0.4), Color(0.72, 0.56, 0.42), 0.85)
+	M["tower"] = pbr("sandstone_blocks_08", Vector2(1.0, 4.0), Color(0.92, 0.84, 0.72))
+	M["rug_field"] = pbr("denim_fabric", Vector2(2.4, 1.4), Color(1.12, 0.74, 0.58), 1.0)
+	M["sage_fabric"] = pbr("denim_fabric", Vector2(1.2, 1.2), Color(0.52, 0.82, 0.68), 1.0)
+	M["cream"] = std(Color(0.83, 0.79, 0.71), 0.46)
+	M["cream_l"] = std(Color(0.88, 0.84, 0.76), 0.4)
+	M["cream_d"] = std(Color(0.7, 0.66, 0.58), 0.54)
+	M["sage"] = std(Color(0.27, 0.4, 0.36), 0.58)
+	M["steel"] = std(Color(0.68, 0.71, 0.74), 0.34, 0.85)
+	M["steel_d"] = std(Color(0.37, 0.4, 0.44), 0.42, 0.75)
+	M["chrome"] = std(Color(0.82, 0.84, 0.86), 0.2, 0.95)
 	M["black"] = std(Color(0.07, 0.07, 0.08), 0.42, 0.2)
 	M["glass_dark"] = std(Color(0.05, 0.07, 0.09, 0.62), 0.12, 0.4)
 	M["glass"] = std(Color(0.78, 0.88, 0.92, 0.3), 0.1, 0.1)
-	M["brass"] = std(Color(0.82, 0.62, 0.28), 0.32, 0.9)
-	M["white"] = std(Color(0.97, 0.97, 0.95), 0.35)
-	M["terra"] = std(Color(0.68, 0.36, 0.24), 0.85)
-	M["leaf"] = std(Color(0.24, 0.5, 0.28), 0.9)
-	M["leaf_l"] = std(Color(0.38, 0.64, 0.34), 0.9)
-	M["linen"] = std(Color(0.9, 0.82, 0.7), 0.95)
-	M["curtain"] = std(Color(0.72, 0.42, 0.3), 0.95)
+	M["brass"] = std(Color(0.76, 0.57, 0.26), 0.34, 0.9)
+	M["white"] = std(Color(0.89, 0.89, 0.87), 0.38)
+	M["terra"] = std(Color(0.62, 0.34, 0.23), 0.85)
+	M["leaf"] = std(Color(0.22, 0.46, 0.26), 0.9)
+	M["leaf_l"] = std(Color(0.34, 0.58, 0.31), 0.9)
+	M["linen"] = std(Color(0.84, 0.77, 0.66), 0.95)
+	M["curtain"] = std(Color(0.64, 0.38, 0.27), 0.95)
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out_path = a.trim_prefix("--out=")
 		elif a == "--movie": movie_mode = true
+		elif a.begins_with("--from-frame="): from_frame = a.trim_prefix("--from-frame=").to_int(); chunk_mode = true; movie_mode = true
+		elif a.begins_with("--to-frame="): to_frame = a.trim_prefix("--to-frame=").to_int()
 		elif a.begins_with("--cam="): cam_mode = a.trim_prefix("--cam=")
 		elif a.begins_with("--door="): door_open = clampf(a.trim_prefix("--door=").to_float(), 0.0, 1.0)
 		elif a.begins_with("--fridge="): fridge_open = clampf(a.trim_prefix("--fridge=").to_float(), 0.0, 1.0)
 		elif a.begins_with("--turn="): turn_deg = a.trim_prefix("--turn=").to_float()
 		elif a.begins_with("--time="): hero_time = a.trim_prefix("--time=").to_float()
-		elif a.begins_with("--from-frame="): from_frame = a.trim_prefix("--from-frame=").to_int(); chunk_mode = true; movie_mode = true
-		elif a.begins_with("--to-frame="): to_frame = a.trim_prefix("--to-frame=").to_int()
 	build_materials()
 	lighting()
 	room()
@@ -164,47 +195,71 @@ func set_turntable(deg: float) -> void:
 func lighting() -> void:
 	var we := WorldEnvironment.new(); var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.32, 0.3, 0.27)
+	env.background_color = Color(0.17, 0.2, 0.25)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(1.0, 0.93, 0.84)
-	env.ambient_light_energy = 0.30
+	env.ambient_light_color = Color(0.96, 0.9, 0.82)
+	env.ambient_light_energy = 0.22
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.86
+	env.tonemap_exposure = 0.78
 	env.adjustment_enabled = true
-	env.adjustment_brightness = 1.0
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.07
-	env.glow_enabled = true; env.glow_intensity = 0.22; env.glow_strength = 0.7
+	env.adjustment_brightness = 0.97
+	env.adjustment_contrast = 1.03
+	env.adjustment_saturation = 1.02
+	env.glow_enabled = true; env.glow_intensity = 0.08; env.glow_strength = 0.45
 	we.environment = env; add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42, -28, 0)
-	sun.light_color = Color(1.0, 0.94, 0.86); sun.light_energy = 0.36
-	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.light_color = Color(1.0, 0.94, 0.86); sun.light_energy = 0.28
+	sun.shadow_enabled = true; sun.shadow_blur = 1.8
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	add_child(sun)
-	omni(self, Vector3(0.0, 2.6, 0.6), Color(1.0, 0.9, 0.76), 0.55, 7.0, true)  # soft room fill
+	var fill := omni(self, Vector3(0.0, 2.6, 0.6), Color(1.0, 0.9, 0.76), 0.38, 7.0, true)
+	fill.shadow_blur = 1.4
 
 func room() -> void:
 	var r := node3d(self, Vector3.ZERO, "Room")
 	B(r, Vector3(0, -0.05, 0.4), Vector3(9, 0.1, 8.4), M["floor"], Vector3.ZERO, "Floor")
-	B(r, Vector3(0, 1.95, -2.72), Vector3(9, 3.9, 0.2), M["plaster"], Vector3.ZERO, "BackWall")
+	# back wall built around a REAL window opening x[-0.60,0.56] y[1.98,3.26]:
+	# exterior tower/sky geometry sits behind it with true parallax (not a painted plane)
+	B(r, Vector3(-2.55, 1.95, -2.72), Vector3(3.9, 3.9, 0.2), M["plaster"], Vector3.ZERO, "BackWallL")
+	B(r, Vector3(2.53, 1.95, -2.72), Vector3(3.94, 3.9, 0.2), M["plaster"], Vector3.ZERO, "BackWallR")
+	B(r, Vector3(-0.02, 0.99, -2.72), Vector3(1.16, 1.98, 0.2), M["plaster"], Vector3.ZERO, "BackWallBelowWindow")
+	B(r, Vector3(-0.02, 3.58, -2.72), Vector3(1.16, 0.64, 0.2), M["plaster"], Vector3.ZERO, "BackWallAboveWindow")
+	B(r, Vector3(-0.585, 2.62, -2.72), Vector3(0.03, 1.28, 0.2), M["cream_d"])  # jamb reveals
+	B(r, Vector3(0.545, 2.62, -2.72), Vector3(0.03, 1.28, 0.2), M["cream_d"])
+	B(r, Vector3(-0.02, 3.245, -2.72), Vector3(1.16, 0.03, 0.2), M["cream_d"])
+	B(r, Vector3(-0.02, 1.995, -2.72), Vector3(1.16, 0.03, 0.2), M["cream_d"])
 	B(r, Vector3(-3.1, 1.95, 0.4), Vector3(0.2, 3.9, 8.4), M["plaster_side"])
 	B(r, Vector3(3.1, 1.95, 0.4), Vector3(0.2, 3.9, 8.4), M["plaster_side"])
 	B(r, Vector3(0, 3.88, 0.4), Vector3(9, 0.16, 8.4), M["cream_d"])
 	for z in [-2.0, -0.6, 0.9]:
-		B(r, Vector3(0, 3.74, z), Vector3(6.4, 0.14, 0.2), std(Color(0.48, 0.36, 0.26), 0.85))
+		B(r, Vector3(0, 3.74, z), Vector3(6.4, 0.14, 0.2), M["oak_dark"])  # wood-grain beams
 	B(r, Vector3(0, 3.66, -2.6), Vector3(6.4, 0.1, 0.06), M["cream"])
 	B(r, Vector3(0, 0.07, -2.6), Vector3(6.4, 0.14, 0.04), M["cream_d"])
-	# muted patterned rug (border + field + inner line)
-	B(r, Vector3(-0.25, 0.012, 0.25), Vector3(2.7, 0.024, 1.5), std(Color(0.52, 0.28, 0.22), 0.98))
-	B(r, Vector3(-0.25, 0.02, 0.25), Vector3(2.45, 0.012, 1.28), std(Color(0.66, 0.42, 0.3), 0.98))
-	B(r, Vector3(-0.25, 0.027, 0.25), Vector3(2.1, 0.006, 1.0), std(Color(0.58, 0.34, 0.26), 0.98))
+	# muted rug: woven denim-PBR field, desaturated border/stripes (no saturated red)
+	B(r, Vector3(-0.25, 0.012, 0.25), Vector3(2.7, 0.024, 1.5), std(Color(0.42, 0.31, 0.27), 0.98))
+	B(r, Vector3(-0.25, 0.02, 0.25), Vector3(2.45, 0.012, 1.28), M["rug_field"])
+	B(r, Vector3(-0.25, 0.027, 0.25), Vector3(2.1, 0.006, 1.0), std(Color(0.5, 0.38, 0.32), 0.98))
 	for i in range(7):
-		B(r, Vector3(-1.15 + i * 0.3, 0.032, 0.25), Vector3(0.05, 0.005, 0.92), std(Color(0.7, 0.5, 0.38), 0.98))
+		B(r, Vector3(-1.15 + i * 0.3, 0.032, 0.25), Vector3(0.035, 0.005, 0.92), std(Color(0.58, 0.46, 0.38), 0.98))
 	for i in range(3):
-		B(r, Vector3(-0.25, 0.033, -0.05 + i * 0.3), Vector3(2.0, 0.005, 0.04), std(Color(0.52, 0.34, 0.28), 0.98))
+		B(r, Vector3(-0.25, 0.033, -0.05 + i * 0.3), Vector3(2.0, 0.005, 0.03), std(Color(0.46, 0.36, 0.31), 0.98))
+	for i in range(9):  # fringe, muted
+		B(r, Vector3(-1.45 + i * 0.3, 0.008, 1.06), Vector3(0.05, 0.006, 0.12), std(Color(0.62, 0.54, 0.44), 0.98))
+	# side skirting + floor vent + framed prints (reverse/diagonal angles stay rich)
+	B(r, Vector3(-2.98, 0.07, 0.4), Vector3(0.04, 0.14, 8.4), M["cream_d"])
+	B(r, Vector3(2.98, 0.07, 0.4), Vector3(0.04, 0.14, 8.4), M["cream_d"])
+	for i in range(5):
+		B(r, Vector3(2.2, 0.012, -0.9 + i * 0.07), Vector3(0.34, 0.008, 0.035), M["steel_d"])
+	B(r, Vector3(-2.97, 2.05, 0.9), Vector3(0.04, 0.85, 0.65), M["oak_dark"])
+	B(r, Vector3(-2.945, 2.05, 0.9), Vector3(0.02, 0.74, 0.54), std(Color(0.55, 0.62, 0.58), 0.8))
+	S(r, Vector3(-2.93, 2.22, 0.78), Vector3(0.03, 0.3, 0.3), std(Color(0.78, 0.62, 0.4), 0.8))
+	B(r, Vector3(2.97, 2.1, -0.4), Vector3(0.04, 0.7, 0.55), M["oak_dark"])
+	B(r, Vector3(2.945, 2.1, -0.4), Vector3(0.02, 0.6, 0.45), std(Color(0.62, 0.52, 0.42), 0.8))
+	B(r, Vector3(2.93, 1.98, -0.4), Vector3(0.02, 0.3, 0.34), std(Color(0.4, 0.5, 0.48), 0.8))
 	# wall clock (no numerals) + framed print
 	C(r, Vector3(-1.7, 3.18, -2.58), 0.17, 0.035, M["white"], Vector3(90, 0, 0), 36)
-	TOR(r, Vector3(-1.7, 3.18, -2.56), 0.155, 0.185, M["oak"])
+	TOR(r, Vector3(-1.7, 3.18, -2.56), 0.155, 0.185, M["oak"], Vector3(90, 0, 0))
 	B(r, Vector3(-1.7, 3.23, -2.55), Vector3(0.018, 0.11, 0.01), M["black"])
 	B(r, Vector3(-1.65, 3.16, -2.55), Vector3(0.1, 0.016, 0.01), M["black"], Vector3(0, 0, -18))
 
@@ -222,14 +277,14 @@ func fridge() -> void:
 	C(f, Vector3(0.36, 2.04, 0.445), 0.013, 0.07, M["chrome"], Vector3(90, 0, 0))
 	C(f, Vector3(0.36, 1.56, 0.445), 0.013, 0.07, M["chrome"], Vector3(90, 0, 0))
 	# lower cavity: recessed cold box, emissive strip
-	var cold := emis(Color(0.72, 0.86, 0.98), 0.6)
+	var cold := emis(Color(0.72, 0.86, 0.98), 0.45)
 	var cold_wall := std(Color(0.86, 0.93, 0.97), 0.5)
 	B(f, Vector3(0, 0.76, 0.18), Vector3(0.86, 1.36, 0.04), cold, Vector3.ZERO, "FridgeCavityBack")
 	B(f, Vector3(-0.44, 0.76, 0.3), Vector3(0.04, 1.36, 0.28), cold_wall)
 	B(f, Vector3(0.44, 0.76, 0.3), Vector3(0.04, 1.36, 0.28), cold_wall)
 	B(f, Vector3(0, 1.44, 0.3), Vector3(0.9, 0.04, 0.28), cold_wall)
 	B(f, Vector3(0, 0.1, 0.3), Vector3(0.9, 0.05, 0.28), cold_wall)
-	B(f, Vector3(0, 1.4, 0.42), Vector3(0.7, 0.025, 0.02), emis(Color(0.85, 0.95, 1.0), 1.8))
+	B(f, Vector3(0, 1.4, 0.42), Vector3(0.7, 0.025, 0.02), emis(Color(0.85, 0.95, 1.0), 1.15))
 	for i in range(3):
 		B(f, Vector3(0, 0.52 + i * 0.36, 0.32), Vector3(0.84, 0.018, 0.26), M["glass"])
 	B(f, Vector3(-0.21, 0.27, 0.34), Vector3(0.4, 0.28, 0.24), std(Color(0.75, 0.88, 0.9, 0.55), 0.3))
@@ -268,28 +323,55 @@ func fridge() -> void:
 		for j in range(3):
 			C(d, Vector3(0.24 + j * 0.23, y + 0.13, -0.09), 0.045, 0.2, std(foods[(i + j) % 5], 0.35))
 			C(d, Vector3(0.24 + j * 0.23, y + 0.25, -0.09), 0.024, 0.05, M["white"])
-	omni(f, Vector3(0.1, 1.05, 0.75), Color(0.68, 0.86, 1.0), 0.55, 2.4)         # cold spill
+	# freezer-door bevel trim + badge + magnet notes (no readable text)
+	B(f, Vector3(0, 2.135, 0.44), Vector3(0.86, 0.025, 0.015), M["chrome"])
+	B(f, Vector3(0, 1.505, 0.44), Vector3(0.86, 0.025, 0.015), M["steel_d"])
+	B(f, Vector3(-0.44, 1.82, 0.44), Vector3(0.025, 0.62, 0.015), M["chrome"])
+	B(f, Vector3(-0.3, 2.02, 0.445), Vector3(0.16, 0.035, 0.012), M["steel_d"])
+	var note_cols := [Color(0.85, 0.78, 0.55), Color(0.62, 0.72, 0.66), Color(0.82, 0.62, 0.55)]
+	for i in range(3):
+		B(f, Vector3(-0.32 + i * 0.2, 1.78 - (i % 2) * 0.14, 0.445), Vector3(0.13, 0.17, 0.008),
+			std(note_cols[i], 0.9), Vector3(0, 0, -4 + i * 4))
+		S(f, Vector3(-0.32 + i * 0.2, 1.845 - (i % 2) * 0.14, 0.455), Vector3(0.028, 0.028, 0.02),
+			std([Color(0.75, 0.3, 0.25), Color(0.3, 0.5, 0.7), Color(0.85, 0.65, 0.25)][i], 0.4))
+	omni(f, Vector3(0.1, 1.05, 0.75), Color(0.68, 0.86, 1.0), 0.42, 2.4)         # cold spill
 
 func counter_run() -> void:
 	var k := node3d(self, Vector3.ZERO, "Kitchen")
-	# tile backsplash: grout backing + individual sage/cream tiles
-	B(k, Vector3(0.22, 1.32, -2.6), Vector3(2.5, 0.82, 0.03), std(Color(0.78, 0.76, 0.7), 0.8))
+	# tile backsplash: dark grout backing + individual tiles, jittered depth/roughness
+	B(k, Vector3(0.22, 1.32, -2.6), Vector3(2.5, 0.82, 0.03), std(Color(0.52, 0.5, 0.45), 0.9))
 	for ix in range(16):
 		for iy in range(5):
-			var v := 0.94 + 0.09 * fmod(float(ix * 5 + iy * 11), 3.0) / 3.0
-			var base := Color(0.58, 0.7, 0.64) if (ix + iy) % 4 != 0 else Color(0.88, 0.85, 0.76)
-			B(k, Vector3(-0.92 + ix * 0.152, 1.02 + iy * 0.152, -2.575), Vector3(0.14, 0.14, 0.02),
-				std(Color(base.r * v, base.g * v, base.b * v), 0.28))
+			var v := 0.92 + 0.1 * fmod(float(ix * 5 + iy * 11), 3.0) / 3.0
+			var base := Color(0.5, 0.62, 0.57) if (ix + iy) % 4 != 0 else Color(0.8, 0.77, 0.68)
+			if (ix * 5 + iy) % 17 == 6: base = Color(0.32, 0.48, 0.44)  # sparse deep accent
+			B(k, Vector3(-0.92 + ix * 0.152, 1.02 + iy * 0.152,
+				-2.575 + 0.0025 * fmod(float(ix * 3 + iy * 7), 3.0)), Vector3(0.138, 0.138, 0.02),
+				std(Color(base.r * v, base.g * v, base.b * v), 0.24 + 0.06 * fmod(float(ix + iy * 2), 3.0)))
 	# lower cabinets: cream slab doors/drawers, oak toe-kick + oak shadow-gap (kitchen ref)
 	B(k, Vector3(0.22, 0.47, -2.26), Vector3(2.2, 0.86, 0.82), M["cream_d"])
 	B(k, Vector3(0.22, 0.05, -2.2), Vector3(2.2, 0.1, 0.72), M["oak"])
 	B(k, Vector3(0.22, 0.945, -2.24), Vector3(2.32, 0.06, 0.92), M["stone"], Vector3.ZERO, "Countertop")
+	B(k, Vector3(0.22, 0.962, -1.795), Vector3(2.32, 0.018, 0.03), M["cream_l"])  # counter front bevel
+	B(k, Vector3(0.22, 0.905, -1.81), Vector3(2.24, 0.03, 0.02), M["oak_dark"])   # shadow gap
 	for i in range(3):
 		var x := -0.5 + i * 0.72
 		B(k, Vector3(x, 0.8, -1.835), Vector3(0.64, 0.16, 0.025), M["cream"])
 		B(k, Vector3(x, 0.695, -1.83), Vector3(0.64, 0.025, 0.02), M["oak"])
 		B(k, Vector3(x, 0.42, -1.835), Vector3(0.64, 0.52, 0.025), M["cream"])
 		B(k, Vector3(x, 0.42, -1.822), Vector3(0.5, 0.4, 0.012), M["cream_d"])
+		# bevel trim around inset panel (extra thin boxes catch the light)
+		B(k, Vector3(x, 0.63, -1.818), Vector3(0.54, 0.02, 0.01), M["cream_l"])
+		B(k, Vector3(x, 0.21, -1.818), Vector3(0.54, 0.02, 0.01), M["cream_d"])
+		B(k, Vector3(x - 0.26, 0.42, -1.818), Vector3(0.02, 0.44, 0.01), M["cream_l"])
+		B(k, Vector3(x + 0.26, 0.42, -1.818), Vector3(0.02, 0.44, 0.01), M["cream_d"])
+		if i > 0:  # brass bar handles (bay 0 is the oven front)
+			C(k, Vector3(x, 0.8, -1.79), 0.011, 0.3, M["brass"], Vector3(0, 0, 90))
+			C(k, Vector3(x - 0.12, 0.8, -1.81), 0.009, 0.05, M["brass"], Vector3(90, 0, 0))
+			C(k, Vector3(x + 0.12, 0.8, -1.81), 0.009, 0.05, M["brass"], Vector3(90, 0, 0))
+			C(k, Vector3(x + 0.24, 0.52, -1.79), 0.011, 0.26, M["brass"])
+			C(k, Vector3(x + 0.24, 0.42, -1.81), 0.009, 0.05, M["brass"], Vector3(90, 0, 0))
+			C(k, Vector3(x + 0.24, 0.62, -1.81), 0.009, 0.05, M["brass"], Vector3(90, 0, 0))
 	# oven front under stove (left bay) + handle + striped towel
 	B(k, Vector3(-0.5, 0.44, -1.82), Vector3(0.62, 0.54, 0.03), M["black"])
 	B(k, Vector3(-0.5, 0.48, -1.8), Vector3(0.48, 0.34, 0.015), M["glass_dark"])
@@ -302,13 +384,15 @@ func counter_run() -> void:
 	for i in range(2):
 		B(k, Vector3(0.76 + i * 0.49, 2.62, -2.12), Vector3(0.44, 0.97, 0.025), M["cream"])
 		B(k, Vector3(0.76 + i * 0.49, 2.62, -2.105), Vector3(0.34, 0.84, 0.01), M["cream_d"])
+		B(k, Vector3(0.76 + i * 0.49, 3.05, -2.1), Vector3(0.38, 0.02, 0.01), M["cream_l"])
+		B(k, Vector3(0.76 + i * 0.49, 2.19, -2.1), Vector3(0.38, 0.02, 0.01), M["cream_d"])
 		C(k, Vector3(0.76 + i * 0.49, 2.22, -2.09), 0.012, 0.22, M["brass"], Vector3(0, 0, 90))
 	B(k, Vector3(1.0, 2.08, -2.14), Vector3(0.98, 0.035, 0.04), M["oak"])
-	B(k, Vector3(1.0, 2.055, -2.2), Vector3(0.9, 0.018, 0.05), emis(Color(1.0, 0.84, 0.6), 1.5))
-	omni(k, Vector3(1.0, 1.95, -1.85), Color(1.0, 0.86, 0.64), 0.6, 2.6)
+	B(k, Vector3(1.0, 2.055, -2.2), Vector3(0.9, 0.018, 0.05), emis(Color(1.0, 0.84, 0.6), 0.85))
+	omni(k, Vector3(1.0, 1.95, -1.85), Color(1.0, 0.86, 0.64), 0.42, 2.6)
 	# open oak shelves: jars, plates, bowls
 	for sy in [2.18, 2.62]:
-		B(k, Vector3(-0.8, sy, -2.42), Vector3(0.62, 0.04, 0.3), M["oak"])
+		B(k, Vector3(-0.8, sy, -2.42), Vector3(0.62, 0.04, 0.3), M["oak_light"])
 		B(k, Vector3(-1.05, sy - 0.09, -2.5), Vector3(0.03, 0.16, 0.03), M["black"])
 		B(k, Vector3(-0.55, sy - 0.09, -2.5), Vector3(0.03, 0.16, 0.03), M["black"])
 	var jar_cols := [Color(0.88, 0.62, 0.3), Color(0.72, 0.34, 0.22), Color(0.55, 0.62, 0.38), Color(0.92, 0.84, 0.62)]
@@ -326,28 +410,23 @@ func counter_run() -> void:
 		C(k, Vector3(x, 1.78, -2.5), 0.105 - i * 0.012, 0.028, M["steel_d"], Vector3(90, 0, 0), 32)
 		C(k, Vector3(x, 1.78, -2.478), 0.085 - i * 0.012, 0.012, M["black"], Vector3(90, 0, 0), 32)
 		B(k, Vector3(x, 1.95, -2.5), Vector3(0.03, 0.14, 0.015), M["black"])
+	for i in range(3):  # mugs hanging under lower shelf
+		var mx := -0.98 + i * 0.18
+		C(k, Vector3(mx, 2.145, -2.34), 0.008, 0.07, M["chrome"])
+		C(k, Vector3(mx, 2.06, -2.34), 0.042, 0.1, std([Color(0.6, 0.42, 0.34), Color(0.42, 0.55, 0.58), Color(0.72, 0.64, 0.48)][i], 0.45), Vector3.ZERO, 24, 0.048)
 	B(k, Vector3(0.38, 1.82, -2.5), Vector3(0.025, 0.3, 0.015), M["oak"])
 	S(k, Vector3(0.38, 1.65, -2.5), Vector3(0.07, 0.1, 0.03), M["oak"])
 
 func window_zone() -> void:
 	var w := node3d(self, Vector3(-0.02, 2.62, -2.6), "Window")
-	# painted sky + distant beige tower/rooftops behind glass (building foreshadow)
-	B(w, Vector3(0, 0, -0.02), Vector3(1.06, 1.16, 0.02), emis(Color(0.62, 0.75, 0.88), 0.32))
-	B(w, Vector3(0, -0.42, 0.0), Vector3(1.06, 0.32, 0.015), emis(Color(0.9, 0.78, 0.6), 0.28))
-	B(w, Vector3(0.28, 0.05, 0.01), Vector3(0.24, 1.0, 0.02), std(Color(0.84, 0.72, 0.56), 0.9))
-	for i in range(9):
-		B(w, Vector3(0.22, -0.36 + i * 0.105, 0.025), Vector3(0.045, 0.055, 0.01), std(Color(0.3, 0.4, 0.52), 0.6))
-		B(w, Vector3(0.34, -0.36 + i * 0.105, 0.025), Vector3(0.045, 0.055, 0.01), std(Color(0.95, 0.78, 0.45), 0.6))
-	B(w, Vector3(-0.34, -0.34, 0.01), Vector3(0.34, 0.44, 0.02), std(Color(0.72, 0.62, 0.52), 0.9))
-	B(w, Vector3(-0.34, -0.1, 0.01), Vector3(0.38, 0.06, 0.02), std(Color(0.55, 0.4, 0.32), 0.9))
-	S(w, Vector3(-0.36, 0.34, 0.015), Vector3(0.2, 0.2, 0.03), emis(Color(1.0, 0.88, 0.62), 0.9))
+	distant_city(w)  # in-world exterior: sky backdrop + rooftops + 30-floor tower
 	B(w, Vector3(0, 0.6, 0.03), Vector3(1.18, 0.07, 0.07), M["cream"])
 	B(w, Vector3(0, -0.6, 0.05), Vector3(1.24, 0.06, 0.14), M["cream"])
 	B(w, Vector3(-0.56, 0, 0.03), Vector3(0.07, 1.26, 0.07), M["cream"])
 	B(w, Vector3(0.56, 0, 0.03), Vector3(0.07, 1.26, 0.07), M["cream"])
 	B(w, Vector3(0, 0, 0.035), Vector3(0.04, 1.16, 0.04), M["cream"])
 	B(w, Vector3(0, 0.12, 0.035), Vector3(1.06, 0.04, 0.04), M["cream"])
-	B(w, Vector3(0, 0, 0.045), Vector3(1.06, 1.16, 0.008), std(Color(0.8, 0.9, 0.96, 0.14), 0.08))
+	B(w, Vector3(0, 0, 0.045), Vector3(1.06, 1.16, 0.008), std(Color(0.8, 0.9, 0.96, 0.08), 0.08))
 	C(w, Vector3(0, 0.7, 0.1), 0.016, 1.5, M["brass"], Vector3(0, 0, 90))
 	S(w, Vector3(-0.76, 0.7, 0.1), Vector3(0.06, 0.06, 0.06), M["brass"])
 	S(w, Vector3(0.76, 0.7, 0.1), Vector3(0.06, 0.06, 0.06), M["brass"])
@@ -361,7 +440,61 @@ func window_zone() -> void:
 			var a := j * 1.26 + i
 			S(w, Vector3(x + cos(a) * 0.045, -0.4 + 0.03 * sin(j * 2.0), 0.1 + sin(a) * 0.045),
 				Vector3(0.075, 0.11, 0.075), M["leaf"] if j % 2 == 0 else M["leaf_l"])
-	omni(w, Vector3(0, 0, 0.55), Color(0.92, 0.96, 1.0), 0.4, 3.6)
+	omni(w, Vector3(0, 0, 0.55), Color(0.92, 0.96, 1.0), 0.24, 3.6)
+
+func distant_city(w: Node3D) -> void:
+	# Exterior set behind the real window opening (window node at (-0.02,2.62,-2.6)).
+	# Forced-perspective depth layers: sky z-5.2, neighbours z-4.0/-4.3, hero tower
+	# z-3.65 with 30 lit-window floors, rooftops below. Silhouette only — no cutaway
+	# rooms, no dollhouse. Haze-desaturated materials = aerial perspective.
+	var ext := node3d(w, Vector3.ZERO, "DistantCity")
+	B(ext, Vector3(0, 0.55, -2.6), Vector3(8.0, 5.4, 0.05), emis(Color(0.4, 0.53, 0.7), 0.16), Vector3.ZERO, "SkyBackdrop")
+	B(ext, Vector3(0, -0.5, -2.55), Vector3(8.0, 1.2, 0.04), emis(Color(0.7, 0.58, 0.44), 0.13))
+	S(ext, Vector3(-1.5, 1.05, -2.45), Vector3(0.42, 0.42, 0.06), emis(Color(0.95, 0.8, 0.55), 0.4))
+	B(ext, Vector3(0, -0.84, -1.55), Vector3(5.5, 0.05, 2.3), std(Color(0.42, 0.38, 0.34), 0.95), Vector3.ZERO, "DistantRooftops")
+	var lit_warm := emis(Color(1.0, 0.76, 0.42), 0.85)
+	var lit_cool := emis(Color(0.62, 0.78, 0.95), 0.55)
+	var dark_win := std(Color(0.2, 0.27, 0.36), 0.55)
+	# neighbour silhouettes (dimmer/hazier, fewer rows)
+	var neigh := [[-0.62, -0.38, -1.45, 0.44, 0.92, 12], [1.02, -0.3, -1.72, 0.52, 1.08, 14],
+		[-1.25, -0.52, -1.85, 0.5, 0.66, 8]]
+	for nb in neigh:
+		var nm := std(Color(0.52, 0.53, 0.54), 0.95)
+		B(ext, Vector3(nb[0], nb[1], nb[2]), Vector3(nb[3], nb[4], 0.3), nm)
+		B(ext, Vector3(nb[0], nb[1] + nb[4] * 0.5 + 0.02, nb[2]), Vector3(nb[3] + 0.04, 0.04, 0.34), nm)
+		for row in range(int(nb[5])):
+			for col in range(3):
+				var m: Material = lit_warm if (row * 5 + col * 3) % 6 == 0 else dark_win
+				B(ext, Vector3(nb[0] - nb[3] * 0.3 + col * nb[3] * 0.3,
+					nb[1] - nb[4] * 0.42 + row * (nb[4] * 0.84 / nb[5]), nb[2] + 0.156),
+					Vector3(0.055, 0.032, 0.012), m)
+	# hero 30-floor tower: body + side depth + parapet + tank + antenna/beacon
+	var tw := node3d(ext, Vector3(0.38, -0.05, -1.05), "DistantTower30")
+	var tw_mat := std(Color(0.6, 0.56, 0.5), 0.95)
+	var tw_side := std(Color(0.5, 0.48, 0.45), 0.95)
+	B(tw, Vector3(0, 0, 0), Vector3(0.36, 1.5, 0.24), tw_mat, Vector3.ZERO, "Tower30Body")
+	B(tw, Vector3(0.185, 0, -0.02), Vector3(0.015, 1.5, 0.2), tw_side)
+	B(tw, Vector3(0, 0.77, 0), Vector3(0.4, 0.045, 0.28), tw_side)
+	B(tw, Vector3(0, -0.77, 0.02), Vector3(0.44, 0.06, 0.32), tw_side)
+	C(tw, Vector3(-0.09, 0.86, -0.03), 0.055, 0.13, std(Color(0.45, 0.42, 0.4), 0.9), Vector3.ZERO, 18)
+	C(tw, Vector3(0.1, 0.95, -0.03), 0.006, 0.34, M["black"])
+	S(tw, Vector3(0.1, 1.13, -0.03), Vector3(0.026, 0.026, 0.026), emis(Color(0.95, 0.3, 0.22), 1.1))
+	for floor_i in range(30):
+		var y := -0.725 + floor_i * 0.05
+		B(tw, Vector3(0, y - 0.024, 0.122), Vector3(0.36, 0.006, 0.008), tw_side)  # floor band
+		for col in range(4):
+			var pick := (floor_i * 7 + col * 3) % 9
+			var m: Material = lit_warm if pick < 3 else (lit_cool if pick == 5 else dark_win)
+			B(tw, Vector3(-0.135 + col * 0.09, y, 0.126), Vector3(0.052, 0.03, 0.012), m)
+		var sm: Material = lit_warm if floor_i % 4 == 1 else dark_win
+		B(tw, Vector3(0.196, y, 0.0), Vector3(0.012, 0.03, 0.08), sm)  # side-face windows
+	# rooftop clutter + street trees at tower base
+	for i in range(4):
+		B(ext, Vector3(-0.9 + i * 0.55, -0.76, -1.25 - (i % 2) * 0.35),
+			Vector3(0.16, 0.1, 0.16), std(Color(0.48, 0.45, 0.42), 0.9))
+	for i in range(3):
+		S(ext, Vector3(0.05 + i * 0.34, -0.72, -0.78), Vector3(0.2, 0.24, 0.2),
+			std(Color(0.3, 0.42, 0.3), 0.95))
 
 func microwave() -> void:
 	# HERO appliance (ref): stainless body, black door, dark glass, right panel + dial
@@ -384,12 +517,12 @@ func microwave() -> void:
 	# cavity (visible through glass / when door opens): warm walls, light, turntable
 	var cav := node3d(mw, Vector3(-0.13, 0, 0), "Cavity")
 	var cav_wall := std(Color(0.88, 0.84, 0.78), 0.55)
-	B(cav, Vector3(0, 0.34, -0.2), Vector3(0.72, 0.54, 0.03), emis(Color(0.98, 0.8, 0.55), 0.55), Vector3.ZERO, "CavityBack")
+	B(cav, Vector3(0, 0.34, -0.2), Vector3(0.72, 0.54, 0.03), emis(Color(0.98, 0.8, 0.55), 0.42), Vector3.ZERO, "CavityBack")
 	B(cav, Vector3(-0.37, 0.34, 0.02), Vector3(0.03, 0.54, 0.46), cav_wall)
 	B(cav, Vector3(0.37, 0.34, 0.02), Vector3(0.03, 0.54, 0.46), cav_wall)
 	B(cav, Vector3(0, 0.62, 0.02), Vector3(0.76, 0.03, 0.46), cav_wall)
 	B(cav, Vector3(0, 0.065, 0.02), Vector3(0.76, 0.03, 0.46), cav_wall)
-	B(cav, Vector3(0.34, 0.52, 0.1), Vector3(0.02, 0.12, 0.18), emis(Color(1.0, 0.82, 0.5), 1.7))
+	B(cav, Vector3(0.34, 0.52, 0.1), Vector3(0.02, 0.12, 0.18), emis(Color(1.0, 0.82, 0.5), 1.25))
 	B(cav, Vector3(-0.34, 0.34, -0.05), Vector3(0.015, 0.3, 0.3), std(Color(0.78, 0.72, 0.62), 0.7))
 	turntable = node3d(cav, Vector3(0, 0.09, 0.05), "Turntable")
 	C(turntable, Vector3(0, 0.012, 0), 0.27, 0.022, std(Color(0.85, 0.9, 0.92, 0.55), 0.15), Vector3.ZERO, 40)
@@ -401,7 +534,7 @@ func microwave() -> void:
 	S(turntable, Vector3(0, 0.14, 0), Vector3(0.34, 0.22, 0.29), std(Color(0.8, 0.5, 0.24), 0.35))
 	S(turntable, Vector3(-0.05, 0.19, 0.03), Vector3(0.18, 0.1, 0.15), std(Color(0.85, 0.58, 0.3), 0.3))
 	S(turntable, Vector3(0.08, 0.17, -0.04), Vector3(0.13, 0.09, 0.12), std(Color(0.6, 0.34, 0.16), 0.4))
-	omni(cav, Vector3(0.15, 0.42, 0.3), Color(1.0, 0.72, 0.38), 0.4, 1.5)
+	mw_cavity_light = omni(cav, Vector3(0.15, 0.42, 0.3), Color(1.0, 0.72, 0.38), 0.22, 1.5)
 	# door on hinge pivot (closed in hero): black frame, mesh glass, chrome handle
 	mw_door = node3d(mw, Vector3(-0.55, 0, 0.36), "MicrowaveDoorPivot")
 	var d := mw_door
@@ -415,6 +548,12 @@ func microwave() -> void:
 			B(d, Vector3(0.12 + ix * 0.05, 0.155 + iy * 0.052, 0.02), Vector3(0.012, 0.012, 0.004),
 				std(Color(0.16, 0.16, 0.18), 0.6))
 	B(d, Vector3(0.42, 0.34, -0.025), Vector3(0.7, 0.48, 0.008), std(Color(0.2, 0.2, 0.22, 0.18), 0.4))
+	# door-frame bevel strips (chrome catch-light on the black frame edges)
+	B(d, Vector3(0.42, 0.652, 0.024), Vector3(0.84, 0.014, 0.01), M["chrome"])
+	B(d, Vector3(0.42, 0.028, 0.024), Vector3(0.84, 0.014, 0.01), M["steel_d"])
+	B(d, Vector3(0.008, 0.34, 0.024), Vector3(0.014, 0.62, 0.01), M["chrome"])
+	for i in range(5):  # top vent slots
+		B(mw, Vector3(-0.35 + i * 0.16, 0.712, -0.12), Vector3(0.09, 0.008, 0.3), M["black"])
 	C(d, Vector3(0.8, 0.34, 0.09), 0.024, 0.52, M["chrome"])
 	C(d, Vector3(0.8, 0.58, 0.04), 0.014, 0.08, M["chrome"], Vector3(90, 0, 0))
 	C(d, Vector3(0.8, 0.1, 0.04), 0.014, 0.08, M["chrome"], Vector3(90, 0, 0))
@@ -423,13 +562,22 @@ func microwave() -> void:
 	B(cp, Vector3(0, 0.34, 0), Vector3(0.24, 0.62, 0.03), M["steel"])
 	B(cp, Vector3(0, 0.545, 0.02), Vector3(0.17, 0.11, 0.015), M["black"])
 	for i in range(4):
-		B(cp, Vector3(-0.055 + i * 0.037, 0.545, 0.03), Vector3(0.024, 0.05, 0.006), emis(Color(0.45, 0.95, 0.8), 1.6))
+		B(cp, Vector3(-0.055 + i * 0.037, 0.545, 0.03), Vector3(0.024, 0.05, 0.006), emis(Color(0.45, 0.95, 0.8), 1.15))
 	C(cp, Vector3(0, 0.36, 0.035), 0.062, 0.045, M["black"], Vector3(90, 0, 0), 36)
-	TOR(cp, Vector3(0, 0.36, 0.055), 0.05, 0.066, M["chrome"])
-	B(cp, Vector3(0, 0.405, 0.062), Vector3(0.012, 0.03, 0.008), emis(Color(1.0, 0.6, 0.25), 1.2))
+	TOR(cp, Vector3(0, 0.36, 0.055), 0.05, 0.066, M["chrome"], Vector3(90, 0, 0))
+	for i in range(12):  # dial knurl ticks
+		var a := i * TAU / 12.0
+		B(cp, Vector3(cos(a) * 0.072, 0.36 + sin(a) * 0.072, 0.04), Vector3(0.008, 0.016, 0.01),
+			M["steel_d"], Vector3(0, 0, rad_to_deg(a) - 90.0))
+	mw_dial = node3d(cp, Vector3(0, 0.36, 0.062), "DialIndicator")
+	B(mw_dial, Vector3(0, 0.045, 0), Vector3(0.012, 0.03, 0.008), emis(Color(1.0, 0.6, 0.25), 1.0))
 	for i in range(4):
 		C(cp, Vector3(0, 0.24 - i * 0.062, 0.025), 0.021, 0.02, M["black"], Vector3(90, 0, 0), 24)
-	omni(mw, Vector3(-0.1, 0.4, 0.85), Color(1.0, 0.7, 0.4), 0.5, 1.9)
+		B(cp, Vector3(-0.045, 0.24 - i * 0.062, 0.028), Vector3(0.02, 0.008, 0.006),
+			emis(Color(0.7, 0.85, 0.8), 0.5))  # abstract tick, no readable text
+	# press target = button row 2 (world y 1.153): chrome ring the hand lands on
+	TOR(cp, Vector3(0, 0.178, 0.04), 0.025, 0.033, M["chrome"], Vector3(90, 0, 0))
+	mw_panel_light = omni(mw, Vector3(-0.1, 0.4, 0.85), Color(1.0, 0.7, 0.4), 0.32, 1.9)
 
 func props() -> void:
 	var k := node3d(self, Vector3.ZERO, "CounterProps")
@@ -491,6 +639,43 @@ func props() -> void:
 	for i in range(4):
 		S(k, Vector3(-2.42 + (i % 2) * 0.22, 0.36, -0.62 + (i / 2) * 0.16), Vector3(0.17, 0.17, 0.17), std(fruit[i], 0.6))
 
+	# --- richer dressing: radio, utensil crock, sink plates/soap, trailing plant ---
+	B(k, Vector3(-1.62, 2.3, -2.2), Vector3(0.3, 0.18, 0.12), M["oak_dark"])  # radio on fridge top
+	C(k, Vector3(-1.69, 2.3, -2.135), 0.055, 0.015, M["black"], Vector3(90, 0, 0), 28)
+	C(k, Vector3(-1.55, 2.3, -2.135), 0.03, 0.02, M["brass"], Vector3(90, 0, 0), 24)
+	C(k, Vector3(-1.5, 2.51, -2.24), 0.005, 0.34, M["chrome"], Vector3(0, 0, -24))
+	C(k, Vector3(-0.09, 1.05, -2.52), 0.06, 0.15, std(Color(0.55, 0.6, 0.58), 0.5), Vector3.ZERO, 24, 0.068)
+	for i in range(3):
+		B(k, Vector3(-0.12 + i * 0.035, 1.2, -2.52), Vector3(0.018, 0.2, 0.018), M["oak_light"],
+			Vector3(0, 0, -8 + i * 8))
+	for i in range(3):  # plates drying in the sink
+		C(k, Vector3(1.05 + i * 0.07, 1.0, -2.24), 0.1, 0.014, M["white"], Vector3(72, 0, -10 + i * 8), 32, 0.07)
+	C(k, Vector3(0.98, 1.05, -1.96), 0.032, 0.15, std(Color(0.5, 0.66, 0.6, 0.9), 0.3), Vector3.ZERO, 20)
+	C(k, Vector3(0.98, 1.145, -1.96), 0.012, 0.045, M["chrome"])
+	B(k, Vector3(1.3, 0.99, -2.0), Vector3(0.11, 0.035, 0.07), std(Color(0.8, 0.68, 0.32), 0.95), Vector3(0, 18, 0))
+	for i in range(2):
+		C(k, Vector3(-0.3 + i * 0.09, 1.03, -1.9), 0.026, 0.09,
+			std(Color(0.88, 0.86, 0.8) if i == 0 else Color(0.25, 0.24, 0.24), 0.5), Vector3.ZERO, 18)
+	C(k, Vector3(1.28, 3.215, -2.32), 0.09, 0.14, M["terra"], Vector3.ZERO, 24, 0.11)
+	for i in range(7):
+		S(k, Vector3(1.38 + 0.05 * sin(i * 1.9), 3.1 - i * 0.13, -2.02 + 0.04 * cos(i * 2.3)),
+			Vector3(0.13, 0.16, 0.13), M["leaf"] if i % 2 == 0 else M["leaf_l"])
+	# floor dressing clear of the walk path: pedal bin, broom, cat bowl, step stool
+	C(k, Vector3(2.55, 0.3, -2.15), 0.17, 0.6, M["steel"], Vector3.ZERO, 28, 0.15)
+	C(k, Vector3(2.55, 0.615, -2.15), 0.165, 0.03, M["steel_d"], Vector3.ZERO, 28)
+	B(k, Vector3(2.55, 0.035, -1.93), Vector3(0.14, 0.025, 0.09), M["black"])
+	soft_shadow(k, Vector3(2.55, 0.006, -2.12), 0.24, 0.2, 0.3)
+	C(k, Vector3(2.82, 0.75, -2.42), 0.016, 1.35, M["oak_light"], Vector3(0, 0, 9))
+	B(k, Vector3(2.72, 0.14, -2.42), Vector3(0.07, 0.28, 0.16), std(Color(0.72, 0.6, 0.38), 0.95), Vector3(0, 0, 9))
+	C(k, Vector3(-2.55, 0.045, 0.4), 0.13, 0.07, std(Color(0.6, 0.38, 0.3), 0.5), Vector3.ZERO, 28, 0.16)
+	C(k, Vector3(-2.55, 0.075, 0.4), 0.11, 0.02, std(Color(0.55, 0.42, 0.28), 0.8), Vector3.ZERO, 28)
+	B(k, Vector3(-2.5, 0.34, -2.35), Vector3(0.42, 0.04, 0.32), M["oak_light"])
+	B(k, Vector3(-2.5, 0.17, -2.22), Vector3(0.42, 0.04, 0.2), M["oak"])
+	for sx in [-2.66, -2.34]:
+		B(k, Vector3(sx, 0.17, -2.35), Vector3(0.04, 0.34, 0.3), M["oak_dark"])
+	soft_shadow(k, Vector3(-2.35, 0.006, -1.5), 0.36, 0.3, 0.32)
+	soft_shadow(k, Vector3(-2.3, 0.006, -0.55), 0.38, 0.32, 0.3)
+
 func add_steam(pos: Vector3, r: float) -> void:
 	for i in range(3):
 		var sm := std(Color(1, 1, 1, 0.1 - i * 0.025), 1.0)
@@ -511,9 +696,9 @@ func building30() -> void:
 	B(b, Vector3(0, 3.2, -0.1), Vector3(0.72, 0.09, 0.48), M["tower"])
 	C(b, Vector3(0.16, 3.36, -0.18), 0.11, 0.24, M["steel_d"], Vector3.ZERO, 20)
 	B(b, Vector3(-0.16, 3.3, -0.18), Vector3(0.2, 0.12, 0.24), M["cream_d"])
-	var warm := emis(Color(1.0, 0.76, 0.42), 1.35)
+	var warm := emis(Color(1.0, 0.76, 0.42), 1.0)
 	var warm_dim := emis(Color(0.92, 0.66, 0.38), 0.65)
-	var cold := emis(Color(0.45, 0.68, 1.0), 0.95)
+	var cold := emis(Color(0.45, 0.68, 1.0), 0.72)
 	var dark := std(Color(0.16, 0.2, 0.28), 0.7)
 	for floor_i in range(30):
 		var y := 0.16 + floor_i * 0.099
@@ -555,12 +740,14 @@ func pendants() -> void:
 		C(p, Vector3(0, 3.82, 0), 0.06, 0.05, M["brass"], Vector3.ZERO, 24)
 		C(p, Vector3(0, 3.02, 0), 0.27, 0.3, M["sage"], Vector3.ZERO, 36, 0.085)
 		TOR(p, Vector3(0, 2.88, 0), 0.24, 0.275, M["brass"])
-		S(p, Vector3(0, 2.9, 0), Vector3(0.11, 0.11, 0.11), emis(Color(1.0, 0.86, 0.62), 2.0))
-		omni(p, Vector3(0, 2.78, 0), Color(1.0, 0.87, 0.68), 0.65, 4.6)
+		S(p, Vector3(0, 2.9, 0), Vector3(0.11, 0.11, 0.11), emis(Color(1.0, 0.86, 0.62), 1.25))
+		omni(p, Vector3(0, 2.78, 0), Color(1.0, 0.87, 0.68), 0.45, 4.6)
 
 func foreground() -> void:
 	var t3 := node3d(self, Vector3(1.95, 0, 1.55), "Table")
-	C(t3, Vector3(0, 0.76, 0), 0.72, 0.055, M["oak"], Vector3.ZERO, 40)
+	C(t3, Vector3(0, 0.76, 0), 0.72, 0.055, M["oak_light"], Vector3.ZERO, 40)
+	TOR(t3, Vector3(0, 0.735, 0), 0.68, 0.725, M["oak_dark"])
+	soft_shadow(self, Vector3(1.95, 0.006, 1.55), 0.62, 0.52, 0.3)
 	C(t3, Vector3(0, 0.38, 0), 0.055, 0.76, M["black"])
 	C(t3, Vector3(0, 0.03, 0), 0.34, 0.05, M["black"], Vector3.ZERO, 32)
 	C(t3, Vector3(-0.3, 0.83, -0.15), 0.05, 0.1, std(Color(0.4, 0.58, 0.64), 0.4), Vector3.ZERO, 28, 0.058)
@@ -572,32 +759,27 @@ func foreground() -> void:
 		S(t3, Vector3(0.38 + cos(a) * 0.07, 1.08 + 0.04 * sin(i * 2.0), -0.3 + sin(a) * 0.07),
 			Vector3(0.09, 0.09, 0.09), std([Color(0.88, 0.45, 0.4), Color(0.95, 0.75, 0.4), Color(0.9, 0.6, 0.7)][i % 3], 0.7))
 	for sx in [1.15, 2.5]:
-		C(self, Vector3(sx, 0.52, 1.95), 0.23, 0.06, M["sage"], Vector3.ZERO, 32)
+		C(self, Vector3(sx, 0.52, 1.95), 0.23, 0.06, M["sage_fabric"], Vector3.ZERO, 32)
+		soft_shadow(self, Vector3(sx, 0.006, 1.95), 0.3, 0.26, 0.28)
 		C(self, Vector3(sx, 0.26, 1.95), 0.04, 0.52, M["black"])
 		TOR(self, Vector3(sx, 0.18, 1.95), 0.14, 0.17, M["chrome"])
 
 func man() -> void:
 	# Creatorize home-cook variant (changed outfit/features), animated Sprite3D frames.
+	# char_tilt pivots at the feet so lean/pitch acting never slides or lifts the feet.
 	char_root = Node3D.new(); char_root.name = "ManRoot"; add_child(char_root)
+	char_tilt = Node3D.new(); char_tilt.name = "ManTilt"; char_root.add_child(char_tilt)
 	char_sprite = Sprite3D.new(); char_sprite.name = "Man"
-	char_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	char_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED  # manual yaw in timeline():
+	# billboard mode ignores node rotation, which would kill the lean/pitch acting
 	char_sprite.shaded = false
 	char_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	char_sprite.alpha_scissor_threshold = 0.5
 	char_sprite.double_sided = true
 	char_sprite.pixel_size = 0.002822
-	char_sprite.position = Vector3(0, 0.974, 0)
-	char_root.add_child(char_sprite)
-	var disc := MeshInstance3D.new()
-	var dcm := CylinderMesh.new()
-	dcm.top_radius = 0.4; dcm.bottom_radius = 0.4; dcm.height = 0.012; dcm.radial_segments = 32
-	var dmat := StandardMaterial3D.new()
-	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dmat.albedo_color = Color(0, 0, 0, 0.34)
-	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dcm.material = dmat
-	disc.mesh = dcm; disc.position = Vector3(0, 0.015, 0.03)
-	char_root.add_child(disc); char_shadow = disc
+	char_sprite.position = Vector3(0, 0.993, 0)  # feet exactly on floor (bbox 736/768)
+	char_tilt.add_child(char_sprite)
+	char_shadow_root = soft_shadow(char_root, Vector3(0, 0.006, 0.04), 0.34, 0.25, 0.34)
 	set_char("idle", 0)
 	char_root.position = Vector3(-1.55, 0, -0.55)
 
@@ -606,7 +788,7 @@ func set_char(anim: String, frame: int) -> void:
 	var f := frame % int(counts[anim])
 	var key := anim + "/" + str(f)
 	if not char_cache.has(key):
-		char_cache[key] = load("res://assets/chars/mw_%s_%02d.png" % [anim, f])
+		char_cache[key] = load("res://assets/char/%s/%s_%02d.png" % [anim, anim, f])
 	char_sprite.texture = char_cache[key]
 
 func seg(tt: float, a: float, b: float) -> float:
@@ -614,46 +796,103 @@ func seg(tt: float, a: float, b: float) -> float:
 	return x * x * (3.0 - 2.0 * x)
 
 func timeline(tt: float) -> void:
-	# fridge -> walk (planted: root 1.575 m/s = stride 0.945m/0.6s cycle) -> carry -> press -> watch -> shocked
-	var x := -1.55
-	if tt < 0.9:
-		set_char("idle", int(tt * 30.0))
-	elif tt < 2.1:
-		x = -1.55 + 1.575 * (tt - 0.9)
-		set_char("walk", int((tt - 0.9) * 30.0))
+	# Beats: fridge idle -> walk -> carry/put bowl -> press -> watch -> shocked.
+	# Walk is a straight planted-feet move: distance 2.447 m at root speed
+	# 1.575 m/s = stride 0.945 m / 0.6 s cycle (18 frames @30fps), 1.554 s.
+	# Press spot (0.66,-1.60): sprite hand sits +0.505 m right at y 1.16, landing
+	# on microwave button row 2 (world x 1.16, y 1.153) in frontal projection,
+	# body 0.18 m in front of the counter face — no clipping, no reach gap.
+	var start := Vector3(-1.55, 0, -0.55)
+	var press_spot := Vector3(0.66, 0, -1.60)
+	var pos := press_spot
+	if tt < 0.55:
+		pos = start; set_char("idle", int(tt * 30.0))
+	elif tt < 2.104:
+		pos = start.lerp(press_spot, clampf((tt - 0.55) / 1.554, 0.0, 1.0))
+		set_char("walk", int((tt - 0.55) * 30.0))
 	elif tt < 3.8:
-		x = 0.34; set_char("carry_bowl", int((tt - 2.1) * 30.0))
+		set_char("carry_bowl", int((tt - 2.104) * 30.0))
 	elif tt < 4.4:
-		x = 0.34; set_char("press_button", int((tt - 3.8) * 30.0))
+		set_char("press_button", int((tt - 3.8) * 30.0))
 	elif tt < 9.0:
-		x = 0.34; set_char("idle", int((tt - 4.4) * 30.0))
+		set_char("idle", int((tt - 4.4) * 30.0))
 	else:
-		x = 0.34; set_char("shocked_cold_bite", int((tt - 9.0) * 30.0))
-	char_root.position = Vector3(x, 0, -0.55)
-	set_fridge_door(0.15 + 0.8 * seg(tt, 0.2, 0.9) - 0.75 * seg(tt, 1.4, 2.2))
+		set_char("shocked_cold_bite", int((tt - 9.0) * 30.0))
+	char_root.position = pos
+	# acting: lean (z, about feet) + pitch (x, toward microwave) + foot-tap bob.
+	# Feet stay planted: tilt pivots at floor, bob is a small impatient bounce.
+	var lean := 0.0; var pitch := 0.0; var bob := 0.0
+	if tt < 0.55:
+		lean = 1.4 * sin(tt * 2.4)  # idle sway at the fridge
+	elif tt < 2.104:
+		lean = -1.6  # into the walk
+	elif tt < 3.8:
+		lean = -2.2 + 0.8 * sin((tt - 2.104) * 3.0); pitch = -2.0
+	elif tt < 4.4:
+		lean = lerpf(-2.2, -4.6, seg(tt, 3.8, 4.05)); pitch = -3.2
+	elif tt < 9.0:
+		var wt := tt - 4.4
+		lean = lerpf(-4.6, -2.2, seg(tt, 4.4, 4.9)) + 1.1 * sin(wt * 1.9)
+		pitch = -2.6 + 0.7 * sin(wt * 1.3)
+		var tap := (seg(tt, 5.3, 5.6) * (1.0 - seg(tt, 6.3, 6.6))
+			+ seg(tt, 7.5, 7.8) * (1.0 - seg(tt, 8.5, 8.8)))
+		bob = 0.011 * tap * absf(sin(wt * 11.0))       # foot-tap bounce bursts
+		lean += 0.7 * tap * sin(wt * 11.0)
+	else:
+		bob = 0.035 * sin(clampf((tt - 9.0) / 0.35, 0.0, 1.0) * PI)  # startle hop
+		lean = 3.6 * seg(tt, 9.0, 9.28); pitch = 2.2                    # recoil
+	char_tilt.rotation_degrees = Vector3(pitch, 0, lean)
+	char_sprite.position.y = 0.993 + bob
+	var sh := 1.0 - bob * 1.6
+	char_shadow_root.scale = Vector3(sh, 1.0, sh)
+	set_fridge_door(0.12 + 0.8 * seg(tt, 0.05, 0.55) - 0.75 * seg(tt, 1.15, 1.95))
 	var door := seg(tt, 2.2, 2.7) - seg(tt, 3.1, 3.5) + seg(tt, 8.6, 9.0)
 	set_microwave_door(clampf(door, 0.0, 1.0))
 	if tt > 4.03 and tt < 8.6:
 		set_turntable((tt - 4.03) * 180.0)
+	if mw_dial: mw_dial.rotation_degrees.z = -70.0 * seg(tt, 4.03, 4.35)
+	if mw_cavity_light:
+		mw_cavity_light.light_energy = 0.22 + 0.36 * seg(tt, 4.03, 4.3) * (1.0 - seg(tt, 8.55, 8.85))
+	if mw_panel_light:
+		mw_panel_light.light_energy = 0.32 + 0.22 * exp(-pow((tt - 4.05) * 6.0, 2.0))
 	for i in range(steam_nodes.size()):
 		var sn: MeshInstance3D = steam_nodes[i]
 		var grow := 0.6 + 0.9 * seg(tt, 5.4, 9.6)
 		sn.scale = Vector3.ONE * grow
-	# continuous One Take camera keys (pos, look)
+	# Moving multi-angle camera, continuous One Take (no cuts, never still):
+	# wide -> track -> OTS-ish -> close press -> window diagonal (tower in frame)
+	# -> reverse reaction -> shocked close -> pull-back. Main framings every
+	# 1.5-1.6 s; blended ease keeps velocity >0 at keys (max still 0 s) and the
+	# path was simulated offline: max rotation 22 deg/s (cap 24), min speed
+	# 0.17 m/s. FOV 40-52 per key.
 	var keys := [
-		[0.0, Vector3(-0.6,1.75,5.4), Vector3(-0.8,1.25,-1.8)],
-		[2.1, Vector3(-0.2,1.65,4.4), Vector3(-0.2,1.2,-1.6)],
-		[4.03, Vector3(0.35,1.55,3.4), Vector3(0.65,1.25,-2.1)],
-		[6.5, Vector3(0.95,1.5,2.6), Vector3(0.72,1.3,-2.3)],
-		[8.6, Vector3(0.9,1.5,2.2), Vector3(0.6,1.25,-2.2)],
-		[10.0, Vector3(0.1,1.65,4.2), Vector3(0.1,1.2,-1.7)],
+		[0.0, Vector3(-0.75, 1.86, 5.55), Vector3(-0.75, 1.22, -1.90), 52.0],
+		[1.6, Vector3(-1.55, 1.60, 2.60), Vector3(-0.35, 1.15, -1.20), 48.0],
+		[3.1, Vector3(-0.05, 1.66, -0.30), Vector3(0.78, 1.28, -2.25), 44.0],
+		[4.6, Vector3(0.98, 1.42, -0.62), Vector3(0.98, 1.24, -2.05), 40.0],
+		[6.2, Vector3(1.45, 1.68, 0.85), Vector3(0.25, 1.62, -2.40), 50.0],
+		[7.7, Vector3(1.72, 1.55, -0.40), Vector3(0.66, 1.42, -1.60), 46.0],
+		[8.9, Vector3(1.35, 1.48, -0.55), Vector3(0.66, 1.42, -1.60), 42.0],
+		[10.0, Vector3(1.55, 1.68, 0.90), Vector3(0.30, 1.30, -1.90), 50.0],
 	]
+	var done := false
 	for i in range(keys.size() - 1):
-		if tt >= keys[i][0] and tt <= keys[i+1][0]:
-			var u := seg(tt, keys[i][0], keys[i+1][0])
-			cam_node.position = keys[i][1].lerp(keys[i+1][1], u)
-			cam_node.look_at(keys[i][2].lerp(keys[i+1][2], u), Vector3.UP)
+		if tt >= keys[i][0] and tt <= keys[i + 1][0]:
+			var u0 := clampf((tt - keys[i][0]) / (keys[i + 1][0] - keys[i][0]), 0.0, 1.0)
+			var u := 0.5 * u0 + 0.5 * u0 * u0 * (3.0 - 2.0 * u0)  # blended ease
+			var p0: Vector3 = keys[i][1]; var p1: Vector3 = keys[i + 1][1]
+			var l0: Vector3 = keys[i][2]; var l1: Vector3 = keys[i + 1][2]
+			cam_node.position = p0.lerp(p1, u)
+			cam_node.fov = lerpf(keys[i][3], keys[i + 1][3], u)
+			cam_node.look_at(l0.lerp(l1, u), Vector3.UP)
+			done = true
 			break
+	# face the camera (same facing as BILLBOARD_FIXED_Y, but tilt stays effective)
+	char_sprite.rotation.y = atan2(cam_node.position.x - pos.x, cam_node.position.z - pos.z)
+	if not done and tt > 10.0:
+		var lp: Vector3 = keys[keys.size() - 1][1]
+		var ll: Vector3 = keys[keys.size() - 1][2]
+		cam_node.position = lp; cam_node.look_at(ll, Vector3.UP)
 
 func camera() -> void:
 	var cam := Camera3D.new(); cam.name = "Camera"; cam_node = cam
@@ -665,8 +904,8 @@ func camera() -> void:
 			cam.position = Vector3(1.35, 1.7, 1.6); cam.fov = 50
 			add_child(cam); cam.look_at(Vector3(1.52, 1.55, -1.62), Vector3.UP)
 		_:
-			cam.position = Vector3(0.02, 1.74, 5.75); cam.fov = 50
-			add_child(cam); cam.look_at(Vector3(-0.04, 1.3, -1.8), Vector3.UP)
+			cam.position = Vector3(-0.75, 1.86, 5.55); cam.fov = 52
+			add_child(cam); cam.look_at(Vector3(-0.75, 1.22, -1.9), Vector3.UP)
 	cam.current = true
 
 func _process(delta: float) -> void:
@@ -679,7 +918,7 @@ func _process(delta: float) -> void:
 			get_tree().quit()
 		return
 	if movie_mode:
-		timeline(fmod(t, 10.0))
+		timeline(minf(t, 10.0))
 		return
 	frames += 1
 	if hero_time >= 0.0:

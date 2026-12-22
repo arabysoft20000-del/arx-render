@@ -28,19 +28,23 @@ while read -r url path; do
   [ -s "$path" ] || { echo "MISSING $path"; exit 1; }
 done < ci/assets.txt
 # Decode drawn character + generated textures (base64 text in repo)
-for b64 in sprites/chars/*.png.b64 sprites/gen/*.png.b64 sprites/gen/*.jpg.b64; do
+rm -rf project/assets/char  # no stale cached sprites from another short
+for b64 in sprites/chars/*.png.b64 sprites/gen/*.png.b64 sprites/gen/*.jpg.b64 sprites/char/*/*.png.b64; do
+  [ -e "$b64" ] || continue
   rel="${b64#sprites/}"
   out="project/assets/${rel%.b64}"
   mkdir -p "$(dirname "$out")"
   base64 -d "$b64" > "$out"
 done
-# Verify microwave character sprites decoded (fail loud, character must not vanish)
-for s in mw_idle_00 mw_walk_00 mw_carry_bowl_00 mw_press_button_08 mw_shocked_cold_bite_13; do
-  sz=$(stat -c%s "project/assets/chars/$s.png" 2>/dev/null || echo 0)
+# Verify microwave v4 character sprites decoded (fail loud, character must not vanish)
+for s in idle/idle_00 walk/walk_00 carry_bowl/carry_bowl_00 press_button/press_button_08 stir/stir_00 shocked_cold_bite/shocked_cold_bite_13; do
+  sz=$(stat -c%s "project/assets/char/$s.png" 2>/dev/null || echo 0)
   echo "CHAR_SPRITE $s.png bytes=$sz"
-  [ "$sz" -gt 10000 ] || { echo "MISSING/SMALL microwave sprite $s"; exit 1; }
+  [ "$sz" -gt 5000 ] || { echo "MISSING/SMALL microwave sprite $s"; exit 1; }
 done
-echo "MW_SPRITES $(ls project/assets/chars/mw_*.png | wc -l)"
+MW_COUNT=$(find project/assets/char -name '*.png' | wc -l)
+echo "MW_SPRITES $MW_COUNT"
+[ "$MW_COUNT" -eq 126 ] || { echo "EXPECTED 126 microwave v4 sprites, got $MW_COUNT"; exit 1; }
 # Decode GLB models (gzip+base64 text in repo: Quaternius/Kenney CC0 + lightened Poly Haven hero tree)
 for b64 in sprites/models/*/*.glb.gz.b64; do
   [ -e "$b64" ] || continue
