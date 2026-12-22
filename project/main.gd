@@ -28,6 +28,8 @@ var mw_door: Node3D
 var fridge_door: Node3D
 var turntable: Node3D
 var steam_nodes: Array = []
+var wave_nodes: Array = []
+var resident: Node3D
 var t := 0.0
 var hero_time := -1.0
 var char_root: Node3D
@@ -786,6 +788,25 @@ func building30() -> void:
 	omni(b, Vector3(0, 0.5, 0.55), Color(1.0, 0.78, 0.48), 0.45, 1.8)
 	omni(b, Vector3(0, 1.7, 0.5), Color(0.62, 0.76, 0.98), 0.35, 1.8)
 
+	# resident floor 20 on sofa, cold blue; wave rings hitting lower floors
+	resident = node3d(b, Vector3(0, 2.0, 0.09), "Resident20")
+	B(resident, Vector3(0, -0.035, -0.01), Vector3(0.17, 0.045, 0.05), std(Color(0.3, 0.42, 0.58), 0.9))
+	B(resident, Vector3(0, 0.005, -0.035), Vector3(0.17, 0.06, 0.02), std(Color(0.3, 0.42, 0.58), 0.9))
+	S(resident, Vector3(0, 0.035, 0.01), Vector3(0.075, 0.09, 0.06), std(Color(0.25, 0.38, 0.62), 0.85))
+	S(resident, Vector3(0, 0.105, 0.01), Vector3(0.062, 0.062, 0.062), std(Color(0.92, 0.92, 0.9), 0.6))
+	for i in range(3):
+		var wm := StandardMaterial3D.new()
+		wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wm.albedo_color = Color(1.0, 0.62, 0.2, 0.55)
+		wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		wm.emission_enabled = true
+		wm.emission = Color(1.0, 0.55, 0.15)
+		wm.emission_energy_multiplier = 1.4
+		var ring := TOR(b, Vector3(0, 0.55, 0.7), 0.3, 0.345, wm, Vector3(90, 0, 0))
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.visible = false
+		wave_nodes.append(ring)
+
 func pendants() -> void:
 	for x in [-1.0, 0.55]:
 		var p := node3d(self, Vector3(x, 0, -0.85), "Pendant")
@@ -850,90 +871,144 @@ func seg(tt: float, a: float, b: float) -> float:
 	return x * x * (3.0 - 2.0 * x)
 
 func timeline(tt: float) -> void:
-	# Beats: fridge idle -> walk -> carry/put bowl -> press -> watch -> shocked.
-	# Walk is a straight planted-feet move: distance 2.447 m at root speed
-	# 1.575 m/s = stride 0.945 m / 0.6 s cycle (18 frames @30fps), 1.554 s.
-	# Press spot (0.66,-1.60): sprite hand sits +0.505 m right at y 1.16, landing
-	# on microwave button row 2 (world x 1.16, y 1.153) in frontal projection,
-	# body 0.18 m in front of the counter face — no clipping, no reach gap.
+	# FINAL 44s word-sync timeline (indal voice 44.19s, plate 1320f/30fps).
+	# Kitchen hook -> shocked cold core -> building30 analogy -> loop press.
+	# Walk planted: distance 2.447m, root 1.575m/s = stride 0.945/0.6s, 1.554s.
 	var start := Vector3(-1.55, 0, -0.55)
 	var press_spot := Vector3(0.66, 0, -1.60)
 	var pos := press_spot
-	if tt < 0.55:
+	if tt < 0.9:
 		pos = start; set_char("idle", int(tt * 30.0))
-	elif tt < 2.104:
-		pos = start.lerp(press_spot, clampf((tt - 0.55) / 1.554, 0.0, 1.0))
-		set_char("walk", int((tt - 0.55) * 30.0))
-	elif tt < 3.8:
-		set_char("carry_bowl", int((tt - 2.104) * 30.0))
-	elif tt < 4.4:
-		set_char("press_button", int((tt - 3.8) * 30.0))
-	elif tt < 9.0:
-		set_char("idle", int((tt - 4.4) * 30.0))
+	elif tt < 2.454:
+		pos = start.lerp(press_spot, clampf((tt - 0.9) / 1.554, 0.0, 1.0))
+		set_char("walk", int((tt - 0.9) * 30.0))
+	elif tt < 3.9:
+		set_char("carry_bowl", int((tt - 2.454) * 30.0))
+	elif tt < 4.5:
+		set_char("press_button", int((tt - 3.9) * 30.0))
+	elif tt < 8.6:
+		set_char("idle", int((tt - 4.5) * 30.0))
+	elif tt < 13.3:
+		set_char("shocked_cold_bite", int((tt - 8.6) * 30.0))
+	elif tt < 19.4:
+		set_char("stir", int((tt - 13.3) * 30.0))
+	elif tt < 38.2:
+		set_char("idle", int((tt - 19.4) * 30.0))
+	elif tt < 39.754:
+		pos = press_spot.lerp(start, clampf((tt - 38.2) / 1.554, 0.0, 1.0))
+		set_char("walk", int((tt - 38.2) * 30.0))
+	elif tt < 40.6:
+		pos = start; set_char("idle", int((tt - 39.754) * 30.0))
+	elif tt < 42.154:
+		pos = start.lerp(press_spot, clampf((tt - 40.6) / 1.554, 0.0, 1.0))
+		set_char("walk", int((tt - 40.6) * 30.0))
+	elif tt < 42.6:
+		set_char("carry_bowl", int((tt - 42.154) * 30.0))
+	elif tt < 43.6:
+		set_char("press_button", int((tt - 42.6) * 30.0))
 	else:
-		set_char("shocked_cold_bite", int((tt - 9.0) * 30.0))
+		set_char("idle", int((tt - 43.6) * 30.0))
 	char_root.position = pos
-	# acting: lean (z, about feet) + pitch (x, toward microwave) + foot-tap bob.
-	# Feet stay planted: tilt pivots at floor, bob is a small impatient bounce.
 	var lean := 0.0; var pitch := 0.0; var bob := 0.0
-	if tt < 0.55:
-		lean = 1.4 * sin(tt * 2.4)  # idle sway at the fridge
-	elif tt < 2.104:
-		lean = -1.6  # into the walk
-	elif tt < 3.8:
-		lean = -2.2 + 0.8 * sin((tt - 2.104) * 3.0); pitch = -2.0
-	elif tt < 4.4:
-		lean = lerpf(-2.2, -4.6, seg(tt, 3.8, 4.05)); pitch = -3.2
-	elif tt < 9.0:
-		var wt := tt - 4.4
-		lean = lerpf(-4.6, -2.2, seg(tt, 4.4, 4.9)) + 1.1 * sin(wt * 1.9)
+	if tt < 0.9:
+		lean = 1.4 * sin(tt * 2.4)
+	elif tt < 2.454:
+		lean = -1.6
+	elif tt < 3.9:
+		lean = -2.2 + 0.8 * sin((tt - 2.454) * 3.0); pitch = -2.0
+	elif tt < 4.5:
+		lean = lerpf(-2.2, -4.6, seg(tt, 3.9, 4.15)); pitch = -3.2
+	elif tt < 8.6:
+		var wt := tt - 4.5
+		lean = lerpf(-4.6, -2.2, seg(tt, 4.5, 5.0)) + 1.1 * sin(wt * 1.9)
 		pitch = -2.6 + 0.7 * sin(wt * 1.3)
-		var tap := (seg(tt, 5.3, 5.6) * (1.0 - seg(tt, 6.3, 6.6))
-			+ seg(tt, 7.5, 7.8) * (1.0 - seg(tt, 8.5, 8.8)))
-		bob = 0.011 * tap * absf(sin(wt * 11.0))       # foot-tap bounce bursts
+		var tap := (seg(tt, 5.4, 5.7) * (1.0 - seg(tt, 6.4, 6.7))
+			+ seg(tt, 7.6, 7.9) * (1.0 - seg(tt, 8.4, 8.6)))
+		bob = 0.011 * tap * absf(sin(wt * 11.0))
 		lean += 0.7 * tap * sin(wt * 11.0)
+	elif tt < 13.3:
+		bob = 0.035 * sin(clampf((tt - 11.7) / 0.35, 0.0, 1.0) * PI)
+		lean = 3.6 * seg(tt, 11.7, 12.0) + 0.8 * sin(tt * 2.2); pitch = 2.2
+	elif tt < 19.4:
+		lean = -1.8 + 1.0 * sin(tt * 1.7); pitch = -1.6
+	elif tt < 38.2:
+		lean = 1.0 * sin(tt * 1.8)
+	elif tt < 42.6:
+		lean = -1.6 + 0.6 * sin(tt * 2.0)
+	elif tt < 43.6:
+		lean = lerpf(-2.2, -4.6, seg(tt, 42.6, 42.9)); pitch = -3.2
 	else:
-		bob = 0.035 * sin(clampf((tt - 9.0) / 0.35, 0.0, 1.0) * PI)  # startle hop
-		lean = 3.6 * seg(tt, 9.0, 9.28); pitch = 2.2                    # recoil
+		lean = -2.0 + 0.8 * sin(tt * 2.0); pitch = -2.0
 	char_tilt.rotation_degrees = Vector3(pitch, 0, lean)
 	char_sprite.position.y = 0.993 + bob
 	var sh := 1.0 - bob * 1.6
 	char_shadow_root.scale = Vector3(sh, 1.0, sh)
-	set_fridge_door(0.12 + 0.8 * seg(tt, 0.05, 0.55) - 0.75 * seg(tt, 1.15, 1.95))
-	var door := seg(tt, 2.35, 2.85) - seg(tt, 3.15, 3.55) + seg(tt, 8.6, 9.0)  # v5 timing
+	set_fridge_door(clampf(0.12 + 0.8 * seg(tt, 0.05, 0.55) - 0.75 * seg(tt, 1.3, 2.0)
+		+ 0.8 * seg(tt, 39.8, 40.3) - 0.8 * seg(tt, 41.2, 41.8), 0.0, 1.0))
+	var door := (seg(tt, 2.6, 3.1) - seg(tt, 3.4, 3.8) + seg(tt, 8.6, 9.0)
+		- seg(tt, 12.8, 13.3) + seg(tt, 42.2, 42.5) - seg(tt, 42.5, 42.8))
 	set_microwave_door(clampf(door, 0.0, 1.0))
-	if tt > 4.03 and tt < 8.6:
-		set_turntable((tt - 4.03) * 180.0)
-	if mw_dial: mw_dial.rotation_degrees.z = -70.0 * seg(tt, 4.03, 4.35)
+	if tt > 4.2 and tt < 8.6:
+		set_turntable((tt - 4.2) * 180.0)
+	elif tt >= 13.3 and tt < 19.4:
+		set_turntable(792.0 + (tt - 13.3) * 90.0)
+	elif tt >= 43.0:
+		set_turntable(1341.0 + (tt - 43.0) * 180.0)
+	if mw_dial: mw_dial.rotation_degrees.z = -70.0 * seg(tt, 4.2, 4.5)
 	if mw_cavity_light:
-		mw_cavity_light.light_energy = 0.22 + 0.36 * seg(tt, 4.03, 4.3) * (1.0 - seg(tt, 8.55, 8.85))
+		var cav := 0.22 + 0.36 * seg(tt, 4.2, 4.5) * (1.0 - seg(tt, 8.55, 8.85))
+		cav += 0.3 * seg(tt, 13.3, 13.8) * (1.0 - seg(tt, 18.9, 19.4))
+		cav += 0.36 * seg(tt, 43.0, 43.3)
+		mw_cavity_light.light_energy = cav
 	if mw_panel_light:
-		mw_panel_light.light_energy = 0.32 + 0.22 * exp(-pow((tt - 4.05) * 6.0, 2.0))
+		mw_panel_light.light_energy = 0.32 + 0.22 * exp(-pow((tt - 4.15) * 6.0, 2.0)) + 0.22 * exp(-pow((tt - 42.85) * 6.0, 2.0))
 	for i in range(steam_nodes.size()):
 		var sn: MeshInstance3D = steam_nodes[i]
-		var grow := 0.6 + 0.9 * seg(tt, 5.4, 9.6)
-		sn.scale = Vector3.ONE * grow
-	# Moving multi-angle camera, continuous One Take (no cuts, never still):
-	# wide -> track -> OTS-ish -> close press -> window diagonal (tower in frame)
-	# -> reverse reaction -> shocked close -> pull-back. Main framings every
-	# 1.5-1.6 s; blended ease keeps velocity >0 at keys (max still 0 s) and the
-	# path was simulated offline: max rotation 22 deg/s (cap 24), min speed
-	# 0.17 m/s. FOV 40-52 per key.
+		var grow := 0.6 + 0.9 * seg(tt, 5.4, 9.6) - 0.7 * seg(tt, 12.0, 14.0) + 0.8 * seg(tt, 43.4, 44.2)
+		sn.scale = Vector3.ONE * maxf(grow, 0.25)
+	# wave rings vs building: absorbed low floors, bounce after 28s
+	for i in range(wave_nodes.size()):
+		var ring: MeshInstance3D = wave_nodes[i]
+		ring.visible = tt > 20.5 and tt < 37.5
+		if ring.visible:
+			var ph := fmod(tt - 20.5 + float(i) * 0.73, 2.2) / 2.2
+			var zz := lerpf(0.78, 0.16, ph)
+			if tt > 28.0:
+				zz = 0.16 + 0.62 * absf(ph * 2.0 - 1.0)
+			ring.position = Vector3(0, 0.5 + 0.16 * float(i), zz)
+			var rs := 0.55 + 0.75 * ph
+			ring.scale = Vector3(rs, rs, rs)
+	if resident:
+		resident.position.x = 0.006 * sin(tt * 26.0) * seg(tt, 24.0, 25.0)
+		resident.rotation_degrees.z = 2.5 * sin(tt * 3.0) * seg(tt, 24.0, 25.0)
 	var keys := [
 		[0.0, Vector3(-0.75, 1.86, 5.55), Vector3(-0.75, 1.15, -1.90), 52.0],
 		[1.6, Vector3(-1.35, 1.62, 2.85), Vector3(-0.25, 1.08, -1.20), 48.0],
 		[3.1, Vector3(0.92, 1.64, 0.62), Vector3(0.52, 1.12, -2.05), 46.0],
 		[4.6, Vector3(1.38, 1.60, 0.42), Vector3(0.78, 1.10, -2.05), 44.0],
-		[6.2, Vector3(1.92, 1.82, 1.72), Vector3(0.18, 1.22, -2.3), 50.0],
+		[6.2, Vector3(1.92, 1.82, 1.72), Vector3(0.18, 1.22, -2.30), 50.0],
 		[7.7, Vector3(1.95, 1.62, 0.28), Vector3(0.58, 1.12, -1.70), 46.0],
-		[8.9, Vector3(1.72, 1.56, 0.05), Vector3(0.60, 1.14, -1.65), 44.0],
-		[10.0, Vector3(1.82, 1.74, 1.30), Vector3(0.30, 1.12, -1.95), 50.0],
+		[9.2, Vector3(1.72, 1.56, 0.05), Vector3(0.60, 1.14, -1.65), 44.0],
+		[11.0, Vector3(1.45, 1.50, 0.90), Vector3(0.62, 1.15, -1.80), 42.0],
+		[13.3, Vector3(1.10, 1.45, -0.20), Vector3(0.72, 1.30, -2.30), 40.0],
+		[16.0, Vector3(0.40, 1.70, 1.20), Vector3(0.72, 1.25, -2.30), 46.0],
+		[19.4, Vector3(2.20, 1.80, 2.20), Vector3(2.60, 1.50, -1.70), 50.0],
+		[21.5, Vector3(4.60, 1.15, 2.60), Vector3(4.60, 1.35, -1.62), 48.0],
+		[24.5, Vector3(4.15, 1.50, 1.70), Vector3(4.60, 1.10, -1.62), 44.0],
+		[27.0, Vector3(4.95, 2.15, 1.80), Vector3(4.60, 2.00, -1.62), 44.0],
+		[30.0, Vector3(4.20, 1.90, 2.30), Vector3(4.60, 1.60, -1.62), 48.0],
+		[33.5, Vector3(5.10, 1.70, 2.90), Vector3(4.60, 1.58, -1.62), 50.0],
+		[36.5, Vector3(3.40, 1.85, 2.60), Vector3(3.20, 1.40, -1.80), 50.0],
+		[39.0, Vector3(1.60, 1.70, 2.00), Vector3(0.20, 1.15, -1.60), 48.0],
+		[41.3, Vector3(-0.90, 1.65, 2.20), Vector3(-1.20, 1.15, -1.20), 46.0],
+		[43.0, Vector3(0.90, 1.60, 0.70), Vector3(0.66, 1.12, -1.90), 44.0],
+		[44.2, Vector3(1.50, 1.70, 1.50), Vector3(0.50, 1.15, -2.00), 48.0],
 	]
 	var done := false
 	for i in range(keys.size() - 1):
 		if tt >= keys[i][0] and tt <= keys[i + 1][0]:
 			var u0 := clampf((tt - keys[i][0]) / (keys[i + 1][0] - keys[i][0]), 0.0, 1.0)
-			var u := 0.5 * u0 + 0.5 * u0 * u0 * (3.0 - 2.0 * u0)  # blended ease
+			var u := 0.5 * u0 + 0.5 * u0 * u0 * (3.0 - 2.0 * u0)
 			var p0: Vector3 = keys[i][1]; var p1: Vector3 = keys[i + 1][1]
 			var l0: Vector3 = keys[i][2]; var l1: Vector3 = keys[i + 1][2]
 			cam_node.position = p0.lerp(p1, u)
@@ -941,9 +1016,8 @@ func timeline(tt: float) -> void:
 			cam_node.look_at(l0.lerp(l1, u), Vector3.UP)
 			done = true
 			break
-	# face the camera (same facing as BILLBOARD_FIXED_Y, but tilt stays effective)
 	char_sprite.rotation.y = atan2(cam_node.position.x - pos.x, cam_node.position.z - pos.z)
-	if not done and tt > 10.0:
+	if not done and tt > 44.2:
 		var lp: Vector3 = keys[keys.size() - 1][1]
 		var ll: Vector3 = keys[keys.size() - 1][2]
 		cam_node.position = lp; cam_node.look_at(ll, Vector3.UP)
@@ -966,13 +1040,13 @@ func _process(delta: float) -> void:
 	t += delta
 	if chunk_mode:
 		# GitHub chunk render: absolute frame -> looped 10s timeline (300f)
-		timeline(fmod(float(from_frame + frames) / 30.0, 10.0))
+		timeline(float(from_frame + frames) / 30.0)
 		frames += 1
 		if to_frame > from_frame and from_frame + frames >= to_frame:
 			get_tree().quit()
 		return
 	if movie_mode:
-		timeline(minf(t, 10.0))
+		timeline(minf(t, 44.2))
 		return
 	frames += 1
 	if hero_time >= 0.0:
