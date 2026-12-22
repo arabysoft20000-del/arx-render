@@ -1,5 +1,8 @@
 extends Node3D
-## Microwave V4 — rich Godot kitchen environment (EM Clips). V2 copy + guard fixes:
+## Microwave V6 engine character mounted — rich Godot kitchen environment (EM Clips). V4 copy + guard fixes:
+## stick arms/legs character (no sleeves/cuffs), door swing clear of character,
+## hero framing keeps legs, softer cabinets/face, hazy gradient sky + lit tower,
+## muted realistic props (no orange cylinders/cartoon pots).
 ## softer exposure, distant 30-floor tower geometry through a real window opening,
 ## muted rug + layered soft contact shadows, bevels/handles/grout/wood-grain detail,
 ## multi-angle moving camera (wide/track/OTS/close/window/reverse/shocked/pull),
@@ -135,9 +138,9 @@ func build_materials() -> void:
 	M["tower"] = pbr("sandstone_blocks_08", Vector2(1.0, 4.0), Color(0.92, 0.84, 0.72))
 	M["rug_field"] = pbr("denim_fabric", Vector2(2.4, 1.4), Color(1.12, 0.74, 0.58), 1.0)
 	M["sage_fabric"] = pbr("denim_fabric", Vector2(1.2, 1.2), Color(0.52, 0.82, 0.68), 1.0)
-	M["cream"] = std(Color(0.83, 0.79, 0.71), 0.46)
-	M["cream_l"] = std(Color(0.88, 0.84, 0.76), 0.4)
-	M["cream_d"] = std(Color(0.7, 0.66, 0.58), 0.54)
+	M["cream"] = std(Color(0.72, 0.68, 0.6), 0.52)
+	M["cream_l"] = std(Color(0.76, 0.72, 0.64), 0.46)
+	M["cream_d"] = std(Color(0.6, 0.56, 0.49), 0.58)
 	M["sage"] = std(Color(0.27, 0.4, 0.36), 0.58)
 	M["steel"] = std(Color(0.68, 0.71, 0.74), 0.34, 0.85)
 	M["steel_d"] = std(Color(0.37, 0.4, 0.44), 0.42, 0.75)
@@ -146,12 +149,12 @@ func build_materials() -> void:
 	M["glass_dark"] = std(Color(0.05, 0.07, 0.09, 0.62), 0.12, 0.4)
 	M["glass"] = std(Color(0.78, 0.88, 0.92, 0.3), 0.1, 0.1)
 	M["brass"] = std(Color(0.76, 0.57, 0.26), 0.34, 0.9)
-	M["white"] = std(Color(0.89, 0.89, 0.87), 0.38)
-	M["terra"] = std(Color(0.62, 0.34, 0.23), 0.85)
-	M["leaf"] = std(Color(0.22, 0.46, 0.26), 0.9)
-	M["leaf_l"] = std(Color(0.34, 0.58, 0.31), 0.9)
+	M["white"] = std(Color(0.8, 0.8, 0.78), 0.42)
+	M["terra"] = std(Color(0.48, 0.3, 0.22), 0.9)
+	M["leaf"] = std(Color(0.2, 0.36, 0.22), 0.95)
+	M["leaf_l"] = std(Color(0.3, 0.44, 0.27), 0.95)
 	M["linen"] = std(Color(0.84, 0.77, 0.66), 0.95)
-	M["curtain"] = std(Color(0.64, 0.38, 0.27), 0.95)
+	M["curtain"] = std(Color(0.52, 0.56, 0.48), 0.98)  # muted sage linen, no orange cylinders
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -180,7 +183,7 @@ func _ready() -> void:
 	apply_pose()
 
 func apply_pose() -> void:
-	if mw_door: mw_door.rotation_degrees.y = -108.0 * door_open
+	if mw_door: mw_door.rotation_degrees.y = -82.0 * door_open  # v5: swing arc stays clear of character
 	if fridge_door: fridge_door.rotation_degrees.y = -102.0 * fridge_open
 	if turntable: turntable.rotation_degrees.y = turn_deg
 
@@ -198,9 +201,9 @@ func lighting() -> void:
 	env.background_color = Color(0.17, 0.2, 0.25)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.96, 0.9, 0.82)
-	env.ambient_light_energy = 0.22
+	env.ambient_light_energy = 0.19
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.78
+	env.tonemap_exposure = 0.74
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 0.97
 	env.adjustment_contrast = 1.03
@@ -209,11 +212,11 @@ func lighting() -> void:
 	we.environment = env; add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42, -28, 0)
-	sun.light_color = Color(1.0, 0.94, 0.86); sun.light_energy = 0.28
+	sun.light_color = Color(1.0, 0.94, 0.86); sun.light_energy = 0.24
 	sun.shadow_enabled = true; sun.shadow_blur = 1.8
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	add_child(sun)
-	var fill := omni(self, Vector3(0.0, 2.6, 0.6), Color(1.0, 0.9, 0.76), 0.38, 7.0, true)
+	var fill := omni(self, Vector3(0.0, 2.6, 0.6), Color(1.0, 0.9, 0.76), 0.32, 7.0, true)
 	fill.shadow_blur = 1.4
 
 func room() -> void:
@@ -388,8 +391,8 @@ func counter_run() -> void:
 		B(k, Vector3(0.76 + i * 0.49, 2.19, -2.1), Vector3(0.38, 0.02, 0.01), M["cream_d"])
 		C(k, Vector3(0.76 + i * 0.49, 2.22, -2.09), 0.012, 0.22, M["brass"], Vector3(0, 0, 90))
 	B(k, Vector3(1.0, 2.08, -2.14), Vector3(0.98, 0.035, 0.04), M["oak"])
-	B(k, Vector3(1.0, 2.055, -2.2), Vector3(0.9, 0.018, 0.05), emis(Color(1.0, 0.84, 0.6), 0.85))
-	omni(k, Vector3(1.0, 1.95, -1.85), Color(1.0, 0.86, 0.64), 0.42, 2.6)
+	B(k, Vector3(1.0, 2.055, -2.2), Vector3(0.9, 0.018, 0.05), emis(Color(1.0, 0.84, 0.6), 0.55))
+	omni(k, Vector3(1.0, 1.95, -1.85), Color(1.0, 0.86, 0.64), 0.3, 2.6)
 	# open oak shelves: jars, plates, bowls
 	for sy in [2.18, 2.62]:
 		B(k, Vector3(-0.8, sy, -2.42), Vector3(0.62, 0.04, 0.3), M["oak_light"])
@@ -432,14 +435,15 @@ func window_zone() -> void:
 	S(w, Vector3(0.76, 0.7, 0.1), Vector3(0.06, 0.06, 0.06), M["brass"])
 	for side in [-1.0, 1.0]:
 		for i in range(4):
-			C(w, Vector3(side * (0.62 + i * 0.055), -0.02, 0.09 + (i % 2) * 0.03), 0.042, 1.42, M["curtain"], Vector3.ZERO, 14)
+			C(w, Vector3(side * (0.62 + i * 0.045), -0.02, 0.09 + (i % 2) * 0.025), 0.032, 1.42, M["curtain"], Vector3.ZERO, 14)
 	for i in range(3):
 		var x := -0.34 + i * 0.3
-		C(w, Vector3(x, -0.5, 0.1), 0.055, 0.11, M["terra"], Vector3.ZERO, 20, 0.07)
-		for j in range(5):
-			var a := j * 1.26 + i
-			S(w, Vector3(x + cos(a) * 0.045, -0.4 + 0.03 * sin(j * 2.0), 0.1 + sin(a) * 0.045),
-				Vector3(0.075, 0.11, 0.075), M["leaf"] if j % 2 == 0 else M["leaf_l"])
+		C(w, Vector3(x, -0.515, 0.1), 0.042, 0.09, M["terra"], Vector3.ZERO, 20, 0.055)
+		C(w, Vector3(x, -0.472, 0.1), 0.057, 0.018, M["terra"], Vector3.ZERO, 20)
+		for j in range(11):
+			var a := j * 0.57 + i * 1.3
+			S(w, Vector3(x + cos(a) * 0.035, -0.435 + 0.025 * sin(j * 2.1), 0.1 + sin(a) * 0.035),
+				Vector3(0.045, 0.07, 0.045), M["leaf"] if j % 2 == 0 else M["leaf_l"])
 	omni(w, Vector3(0, 0, 0.55), Color(0.92, 0.96, 1.0), 0.24, 3.6)
 
 func distant_city(w: Node3D) -> void:
@@ -448,9 +452,18 @@ func distant_city(w: Node3D) -> void:
 	# z-3.65 with 30 lit-window floors, rooftops below. Silhouette only — no cutaway
 	# rooms, no dollhouse. Haze-desaturated materials = aerial perspective.
 	var ext := node3d(w, Vector3.ZERO, "DistantCity")
-	B(ext, Vector3(0, 0.55, -2.6), Vector3(8.0, 5.4, 0.05), emis(Color(0.4, 0.53, 0.7), 0.16), Vector3.ZERO, "SkyBackdrop")
-	B(ext, Vector3(0, -0.5, -2.55), Vector3(8.0, 1.2, 0.04), emis(Color(0.7, 0.58, 0.44), 0.13))
-	S(ext, Vector3(-1.5, 1.05, -2.45), Vector3(0.42, 0.42, 0.06), emis(Color(0.95, 0.8, 0.55), 0.4))
+	# v5 gradient sky: deep blue-grey top -> pale hazy horizon (no flat disc sun)
+	B(ext, Vector3(0, 1.85, -2.6), Vector3(8.0, 2.6, 0.05), emis(Color(0.32, 0.44, 0.62), 0.15), Vector3.ZERO, "SkyBackdrop")
+	B(ext, Vector3(0, 0.62, -2.58), Vector3(8.0, 1.1, 0.04), emis(Color(0.48, 0.58, 0.72), 0.15))
+	B(ext, Vector3(0, 0.02, -2.56), Vector3(8.0, 0.55, 0.04), emis(Color(0.68, 0.68, 0.66), 0.14))
+	B(ext, Vector3(0, -0.5, -2.55), Vector3(8.0, 1.2, 0.04), emis(Color(0.66, 0.56, 0.44), 0.12))
+	S(ext, Vector3(-1.35, 1.12, -2.45), Vector3(0.3, 0.3, 0.05), emis(Color(0.92, 0.82, 0.64), 0.32))
+	for ci in range(5):  # thin hazy cloud bands
+		var cm := std(Color(0.88, 0.9, 0.92, 0.35), 1.0)
+		cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var cloud := S(ext, Vector3(-1.6 + ci * 0.85, 1.25 - (ci % 2) * 0.38, -2.4),
+			Vector3(0.85, 0.09, 0.05), cm)
+		cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	B(ext, Vector3(0, -0.84, -1.55), Vector3(5.5, 0.05, 2.3), std(Color(0.42, 0.38, 0.34), 0.95), Vector3.ZERO, "DistantRooftops")
 	var lit_warm := emis(Color(1.0, 0.76, 0.42), 0.85)
 	var lit_cool := emis(Color(0.62, 0.78, 0.95), 0.55)
@@ -470,8 +483,8 @@ func distant_city(w: Node3D) -> void:
 					Vector3(0.055, 0.032, 0.012), m)
 	# hero 30-floor tower: body + side depth + parapet + tank + antenna/beacon
 	var tw := node3d(ext, Vector3(0.38, -0.05, -1.05), "DistantTower30")
-	var tw_mat := std(Color(0.6, 0.56, 0.5), 0.95)
-	var tw_side := std(Color(0.5, 0.48, 0.45), 0.95)
+	var tw_mat := std(Color(0.56, 0.55, 0.52), 0.95)
+	var tw_side := std(Color(0.46, 0.46, 0.46), 0.95)
 	B(tw, Vector3(0, 0, 0), Vector3(0.36, 1.5, 0.24), tw_mat, Vector3.ZERO, "Tower30Body")
 	B(tw, Vector3(0.185, 0, -0.02), Vector3(0.015, 1.5, 0.2), tw_side)
 	B(tw, Vector3(0, 0.77, 0), Vector3(0.4, 0.045, 0.28), tw_side)
@@ -488,6 +501,10 @@ func distant_city(w: Node3D) -> void:
 			B(tw, Vector3(-0.135 + col * 0.09, y, 0.126), Vector3(0.052, 0.03, 0.012), m)
 		var sm: Material = lit_warm if floor_i % 4 == 1 else dark_win
 		B(tw, Vector3(0.196, y, 0.0), Vector3(0.012, 0.03, 0.08), sm)  # side-face windows
+	var haze := std(Color(0.62, 0.7, 0.82, 0.16), 1.0)
+	haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var hz := B(ext, Vector3(0.15, 0.15, -0.72), Vector3(2.6, 2.2, 0.02), haze, Vector3.ZERO, "AerialHaze")
+	hz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# rooftop clutter + street trees at tower base
 	for i in range(4):
 		B(ext, Vector3(-0.9 + i * 0.55, -0.76, -1.25 - (i % 2) * 0.35),
@@ -614,10 +631,10 @@ func props() -> void:
 		C(k, Vector3(1.3 + i * 0.11, 1.09, -2.48), 0.04, 0.24, std(Color(0.35, 0.5, 0.22, 0.9) if i == 0 else Color(0.75, 0.55, 0.2, 0.9), 0.2))
 		C(k, Vector3(1.3 + i * 0.11, 1.24, -2.48), 0.016, 0.07, M["black"])
 	C(k, Vector3(-0.08, 1.0, -1.92), 0.09, 0.07, M["brass"], Vector3.ZERO, 32, 0.16)
-	var fruit := [Color(0.9, 0.52, 0.16), Color(0.82, 0.22, 0.2), Color(0.95, 0.8, 0.3), Color(0.55, 0.72, 0.3)]
+	var fruit := [Color(0.72, 0.46, 0.2), Color(0.62, 0.26, 0.22), Color(0.78, 0.66, 0.34), Color(0.46, 0.58, 0.32)]
 	for i in range(6):
 		S(k, Vector3(-0.15 + (i % 3) * 0.08, 1.06 + (i / 3) * 0.07, -1.94 + (i % 2) * 0.06),
-			Vector3(0.085, 0.085, 0.085), std(fruit[i % 4], 0.5))
+			Vector3(0.08, 0.08, 0.08), std(fruit[i % 4], 0.68))
 	C(k, Vector3(0.34, 1.03, -1.9), 0.055, 0.11, std(Color(0.78, 0.32, 0.26), 0.4), Vector3.ZERO, 28, 0.062)
 	TOR(k, Vector3(0.405, 1.03, -1.9), 0.028, 0.045, std(Color(0.78, 0.32, 0.26), 0.4), Vector3(0, 90, 0))
 	add_steam(Vector3(0.34, 1.13, -1.9), 0.035)
@@ -773,6 +790,7 @@ func man() -> void:
 	char_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED  # manual yaw in timeline():
 	# billboard mode ignores node rotation, which would kill the lean/pitch acting
 	char_sprite.shaded = false
+	char_sprite.modulate = Color(0.87, 0.85, 0.83)  # v6: face not brighter than room
 	char_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	char_sprite.alpha_scissor_threshold = 0.5
 	char_sprite.double_sided = true
@@ -846,7 +864,7 @@ func timeline(tt: float) -> void:
 	var sh := 1.0 - bob * 1.6
 	char_shadow_root.scale = Vector3(sh, 1.0, sh)
 	set_fridge_door(0.12 + 0.8 * seg(tt, 0.05, 0.55) - 0.75 * seg(tt, 1.15, 1.95))
-	var door := seg(tt, 2.2, 2.7) - seg(tt, 3.1, 3.5) + seg(tt, 8.6, 9.0)
+	var door := seg(tt, 2.35, 2.85) - seg(tt, 3.15, 3.55) + seg(tt, 8.6, 9.0)  # v5 timing
 	set_microwave_door(clampf(door, 0.0, 1.0))
 	if tt > 4.03 and tt < 8.6:
 		set_turntable((tt - 4.03) * 180.0)
@@ -866,14 +884,14 @@ func timeline(tt: float) -> void:
 	# path was simulated offline: max rotation 22 deg/s (cap 24), min speed
 	# 0.17 m/s. FOV 40-52 per key.
 	var keys := [
-		[0.0, Vector3(-0.75, 1.86, 5.55), Vector3(-0.75, 1.22, -1.90), 52.0],
-		[1.6, Vector3(-1.55, 1.60, 2.60), Vector3(-0.35, 1.15, -1.20), 48.0],
-		[3.1, Vector3(-0.05, 1.66, -0.30), Vector3(0.78, 1.28, -2.25), 44.0],
-		[4.6, Vector3(0.98, 1.42, -0.62), Vector3(0.98, 1.24, -2.05), 40.0],
-		[6.2, Vector3(1.45, 1.68, 0.85), Vector3(0.25, 1.62, -2.40), 50.0],
-		[7.7, Vector3(1.72, 1.55, -0.40), Vector3(0.66, 1.42, -1.60), 46.0],
-		[8.9, Vector3(1.35, 1.48, -0.55), Vector3(0.66, 1.42, -1.60), 42.0],
-		[10.0, Vector3(1.55, 1.68, 0.90), Vector3(0.30, 1.30, -1.90), 50.0],
+		[0.0, Vector3(-0.75, 1.86, 5.55), Vector3(-0.75, 1.15, -1.90), 52.0],
+		[1.6, Vector3(-1.35, 1.62, 2.85), Vector3(-0.25, 1.08, -1.20), 48.0],
+		[3.1, Vector3(0.92, 1.64, 0.62), Vector3(0.52, 1.12, -2.05), 46.0],
+		[4.6, Vector3(1.38, 1.60, 0.42), Vector3(0.78, 1.10, -2.05), 44.0],
+		[6.2, Vector3(1.78, 1.74, 1.42), Vector3(0.32, 1.18, -2.25), 50.0],
+		[7.7, Vector3(1.95, 1.62, 0.28), Vector3(0.58, 1.12, -1.70), 46.0],
+		[8.9, Vector3(1.72, 1.56, 0.05), Vector3(0.60, 1.14, -1.65), 44.0],
+		[10.0, Vector3(1.82, 1.74, 1.30), Vector3(0.30, 1.12, -1.95), 50.0],
 	]
 	var done := false
 	for i in range(keys.size() - 1):
