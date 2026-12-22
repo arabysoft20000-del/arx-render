@@ -34,12 +34,13 @@ for b64 in sprites/chars/*.png.b64 sprites/gen/*.png.b64 sprites/gen/*.jpg.b64; 
   mkdir -p "$(dirname "$out")"
   base64 -d "$b64" > "$out"
 done
-# Verify soldier sprites decoded (CI plates lost all characters rounds 3-5; fail loud)
-for s in soldier_stand soldier_shocked soldier_point_up soldier_kneel_inspect soldier_walk1 soldier_walk2 soldier_back; do
+# Verify microwave character sprites decoded (fail loud, character must not vanish)
+for s in mw_idle_00 mw_walk_00 mw_carry_bowl_00 mw_press_button_08 mw_shocked_cold_bite_13; do
   sz=$(stat -c%s "project/assets/chars/$s.png" 2>/dev/null || echo 0)
   echo "CHAR_SPRITE $s.png bytes=$sz"
-  [ "$sz" -gt 100000 ] || { echo "MISSING/SMALL soldier sprite $s"; exit 1; }
+  [ "$sz" -gt 10000 ] || { echo "MISSING/SMALL microwave sprite $s"; exit 1; }
 done
+echo "MW_SPRITES $(ls project/assets/chars/mw_*.png | wc -l)"
 # Decode GLB models (gzip+base64 text in repo: Quaternius/Kenney CC0 + lightened Poly Haven hero tree)
 for b64 in sprites/models/*/*.glb.gz.b64; do
   [ -e "$b64" ] || continue
@@ -48,29 +49,7 @@ for b64 in sprites/models/*/*.glb.gz.b64; do
   mkdir -p "$(dirname "$out")"
   base64 -d "$b64" | gunzip -c > "$out"
 done
-# ambientCG CC0 PavingStones036 (Hiroshima street): zip fetch, maps only.
-# Cache hit (project/assets cached by workflow) skips download entirely.
-# Bounded timeouts + fallback: ambientCG unreachable must NOT fail the chunk —
-# main.gd guards with ResourceLoader.exists and falls back to flat street color.
-if [ ! -s project/assets/pbr_ambient/PavingStones036_1K-JPG_Color.jpg ]; then
-  mkdir -p project/assets/pbr_ambient
-  if curl -fsSL --connect-timeout 10 --max-time 60 \
-       --retry 3 --retry-delay 5 --retry-connrefused \
-       -o /tmp/PavingStones036.zip \
-       "https://ambientcg.com/get?file=PavingStones036_1K-JPG.zip" \
-     && unzip -o -q -j /tmp/PavingStones036.zip \
-       "PavingStones036_1K-JPG_Color.jpg" "PavingStones036_1K-JPG_NormalGL.jpg" \
-       "PavingStones036_1K-JPG_Roughness.jpg" "PavingStones036_1K-JPG_AmbientOcclusion.jpg" \
-       -d project/assets/pbr_ambient \
-     && [ -s project/assets/pbr_ambient/PavingStones036_1K-JPG_Color.jpg ]; then
-    echo "ambientCG PavingStones036 fetched"
-  else
-    echo "WARN ambientCG unreachable; continuing without street maps (scene fallback)"
-    rm -f project/assets/pbr_ambient/PavingStones036_1K-JPG_*.jpg
-  fi
-fi
-# Megascans photogrammetry (ephemeral, manifest-only; fallback-safe)
-python3 ci/fetch-megascans.py
+# ambientCG/Megascans not used by microwave scene: skipped
 # Force fresh import: cached .godot may belong to the cafe project
 rm -rf project/.godot
 echo "Fetch OK"
