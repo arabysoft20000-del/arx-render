@@ -24,6 +24,8 @@ jobs:
           printf '#!/bin/sh\nexec %s --no-sandbox --enable-unsafe-swiftshader --use-angle=swiftshader "$@"\n' "$REAL" > "$HOME/bin/google-chrome"
           chmod +x "$HOME/bin/google-chrome"
           echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: render tideframe lighthouse draft
         working-directory: tideframe
         run: |
