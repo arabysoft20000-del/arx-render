@@ -69,7 +69,7 @@ async function run(expression){
  return reply.result.value
 }
 async function render(){
- const flags=['--headless=new','--remote-debugging-pipe','--disable-background-networking',
+ const flags=['--headless=new','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-webgl','--remote-debugging-pipe','--disable-background-networking',
   '--disable-sync','--no-default-browser-check','--no-first-run','--disable-extensions',
   '--disable-component-update','--disable-crashpad-for-testing','--disable-gpu-shader-disk-cache',
   '--user-data-dir='+profile,'--host-resolver-rules=MAP * ~NOTFOUND','about:blank']
