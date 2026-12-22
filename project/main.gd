@@ -83,7 +83,7 @@ func sph(parent: Node, pos: Vector3, r: float, material: Material, scl := Vector
 	var s := SphereMesh.new()
 	s.radius = r
 	s.height = r * 2.0
-	s.radial_segments = 32
+	s.radial_segments = 24
 	s.rings = 16
 	s.material = material
 	mi.mesh = s
@@ -125,7 +125,7 @@ func omni(parent: Node, pos: Vector3, c: Color, energy: float, range_: float) ->
 	l.light_color = c
 	l.light_energy = energy
 	l.omni_range = range_
-	l.shadow_enabled = true
+	l.shadow_enabled = false
 	parent.add_child(l)
 	return l
 
