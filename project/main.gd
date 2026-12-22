@@ -21,6 +21,7 @@ var steam_nodes: Array = []
 var t := 0.0
 var hero_time := -1.0
 var from_frame := 0
+var to_frame := 0
 var chunk_mode := false
 var char_root: Node3D
 var char_sprite: Sprite3D
@@ -131,7 +132,7 @@ func _ready() -> void:
 		elif a.begins_with("--turn="): turn_deg = a.trim_prefix("--turn=").to_float()
 		elif a.begins_with("--time="): hero_time = a.trim_prefix("--time=").to_float()
 		elif a.begins_with("--from-frame="): from_frame = a.trim_prefix("--from-frame=").to_int(); chunk_mode = true; movie_mode = true
-		elif a.begins_with("--to-frame="): pass
+		elif a.begins_with("--to-frame="): to_frame = a.trim_prefix("--to-frame=").to_int()
 	build_materials()
 	lighting()
 	room()
@@ -674,6 +675,8 @@ func _process(delta: float) -> void:
 		# GitHub chunk render: absolute frame -> looped 10s timeline (300f)
 		timeline(fmod(float(from_frame + frames) / 30.0, 10.0))
 		frames += 1
+		if to_frame > from_frame and from_frame + frames >= to_frame:
+			get_tree().quit()
 		return
 	if movie_mode:
 		timeline(fmod(t, 10.0))
