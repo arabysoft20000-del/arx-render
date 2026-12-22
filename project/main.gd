@@ -74,6 +74,7 @@ var flash_cones: Array = []
 var smoke_trail: Array = []
 var day_dome_mat: ShaderMaterial
 var engine_fire: Array = []
+var tape_group: Node3D
 
 func hashf(a: int, b: int) -> float:
 	var n := sin(float(a * 127 + b * 311) * 12.9898) * 43758.5453
@@ -389,6 +390,13 @@ func bump(time: float, t0: float, width: float) -> float:
 	var d := (time - t0) / width
 	return exp(-d * d)
 
+func seg_u(time: float, t0: float, t1: float) -> float:
+	return ease_out(clamp01((time - t0) / maxf(t1 - t0, 0.01)))
+
+func walk_pose(dist: float) -> String:
+	# Palmer-style real walk: pose by distance/stride
+	return "soldier_walk1" if int(dist / 0.38) % 2 == 0 else "soldier_walk2"
+
 # ---------- builders ----------
 func tree(parent: Node3D, pos: Vector3, h: float, seed: int, hero := false) -> void:
 	var g := Node3D.new()
@@ -534,7 +542,7 @@ func make_chute(parent: Node3D) -> Node3D:
 	beam(g, Vector3(0.16, -1.72, 0), Vector3(0.30, -2.15, -0.08), 0.035, MAT["canvas_olive"], 6)
 	return g
 
-func make_plane(parent: Node3D) -> Node3D:
+func make_plane_procedural(parent: Node3D) -> Node3D:
 	# B-52 procedural: long fuselage + hump, swept tapered wing w/ dihedral,
 	# 8 engine pods in 4 pairs, tall fin. Nose +X. plane_wing/plane_tail stay
 	# separate subnodes for the breakup.
@@ -586,6 +594,74 @@ func make_plane(parent: Node3D) -> Node3D:
 	sph(g, Vector3(-6.45, 0.30, 0), Vector3(0.20, 0.20, 0.20), MAT["bulb"])
 	beacon = sph(g, Vector3(1.2, 0.78, 0), Vector3(0.20, 0.20, 0.20), MAT["nav_red"])
 	nav_strobe = sph(g, Vector3(-6.5, 2.75, 0), Vector3(0.26, 0.26, 0.26), MAT["bulb"])
+	return g
+
+func make_plane(parent: Node3D) -> Node3D:
+	# HY3D B-52 (image-to-3D from our reference, indal site 2026-12-22):
+	# nose +Z, wingspan X~1.02, length Z~1.19, height Y~0.35. Rotate to nose +X,
+	# stretch wingspan. Single mesh: breakup sold by tumble + debris/fire/smoke.
+	if ResourceLoader.exists("res://assets/models/hy3d/hy3d_b52.glb"):
+		var ps: PackedScene = load("res://assets/models/hy3d/hy3d_b52.glb")
+		if ps != null:
+			var g := Node3D.new()
+			parent.add_child(g)
+			var holder := Node3D.new()
+			holder.rotation_degrees.y = 90.0
+			g.add_child(holder)
+			var inst := ps.instantiate()
+			inst.scale = Vector3(16.5, 12.0, 13.0)
+			inst.position = Vector3(0, -2.1, 0)
+			holder.add_child(inst)
+			tint_model(inst, Color(1.04, 1.06, 1.10), 0.55)
+			plane_wing = Node3D.new()
+			g.add_child(plane_wing)
+			plane_tail = Node3D.new()
+			g.add_child(plane_tail)
+			# nav lights / beacon / strobe at wingtips + tail (nose +X)
+			sph(g, Vector3(-2.6, 0.1, 8.2), Vector3(0.24, 0.24, 0.24), MAT["nav_red"])
+			sph(g, Vector3(-2.6, 0.1, -8.2), Vector3(0.24, 0.24, 0.24), MAT["nav_green"])
+			beacon = sph(g, Vector3(1.0, 1.15, 0), Vector3(0.20, 0.20, 0.20), MAT["nav_red"])
+			nav_strobe = sph(g, Vector3(-7.6, 2.1, 0), Vector3(0.26, 0.26, 0.26), MAT["bulb"])
+			return g
+	return make_plane_procedural(parent)
+
+func police_tape(parent: Node3D) -> Node3D:
+	# Literal in-world barrier at «الحكومة مانعة» — yellow/black striped tape
+	# on posts around crater, no readable text. Sagging segments, two heights.
+	var g := Node3D.new()
+	parent.add_child(g)
+	var yellow := std(Color(0.95, 0.78, 0.10), 0.6)
+	var black := std(Color(0.08, 0.08, 0.09), 0.6)
+	var post_m := std(Color(0.25, 0.26, 0.28), 0.5, 0.6)
+	var runs: Array = [
+		[Vector3(12.6, 0, 3.1), Vector3(21.4, 0, 3.1)],
+		[Vector3(12.6, 0, 3.1), Vector3(12.6, 0, -4.9)],
+		[Vector3(21.4, 0, 3.1), Vector3(21.4, 0, -4.9)],
+		[Vector3(12.6, 0, -4.9), Vector3(21.4, 0, -4.9)],
+	]
+	for run in runs:
+		var a: Vector3 = run[0]
+		var b: Vector3 = run[1]
+		var length := a.distance_to(b)
+		var posts := int(length / 2.2) + 1
+		for i in range(posts + 1):
+			var pp: Vector3 = a.lerp(b, float(i) / float(posts))
+			cyl(g, pp + Vector3(0, 0.55, 0), 0.045, 1.1, post_m, Vector3.ZERO, 8)
+			sph(g, pp + Vector3(0, 1.12, 0), Vector3(0.13, 0.13, 0.13), yellow)
+		for hgt in [1.02, 0.62]:
+			var segs := int(length / 0.42)
+			for i in range(segs):
+				var u0 := float(i) / float(segs)
+				var u1 := float(i + 1) / float(segs)
+				var sag0 := sin(u0 * PI * float(posts)) * 0.07
+				var sag1 := sin(u1 * PI * float(posts)) * 0.07
+				var p0: Vector3 = a.lerp(b, u0) + Vector3(0, hgt - sag0, 0)
+				var p1: Vector3 = a.lerp(b, u1) + Vector3(0, hgt - sag1, 0)
+				var mid: Vector3 = (p0 + p1) * 0.5
+				var seg := box(g, mid, Vector3(p0.distance_to(p1) + 0.02, 0.10, 0.02), yellow if i % 2 == 0 else black, Vector3.ZERO, false)
+				seg.look_at_from_position(mid, p1, Vector3.UP)
+				seg.rotate_object_local(Vector3.UP, PI * 0.5)
+	g.visible = false
 	return g
 
 func searchlight(parent: Node3D, pos: Vector3, target: Vector3) -> void:
@@ -717,9 +793,17 @@ func build_city(parent: Node3D) -> void:
 		else:
 			jp_house(city_group, Vector3(hx, 0, hz), 1.75 + hashf(i, 113) * 0.55, 1.45 + hashf(i, 114) * 1.15, hashf(i, 115) * 10.0 - 5.0, walls[i % 3])
 	# ROUND4: assembled Megascans modular buildings — hero row near street
-	mega_building(city_group, Vector3(-7.5, 0, -1.2), 4.0, 0.62, 0)
-	mega_building(city_group, Vector3(1.8, 0, -1.6), -3.0, 0.58, 1)
-	mega_building(city_group, Vector3(9.5, 0, -2.0), 6.0, 0.66, 2)
+	# HY3D Japanese houses (image-to-3D, kawara roof + lattice) — hero front row
+	if ResourceLoader.exists("res://assets/models/hy3d/hy3d_house.glb"):
+		load_model(city_group, "hy3d/hy3d_house.glb", Vector3(-10.5, 0, -0.3), 8.0, 7.0, Color(0.96, 0.90, 0.82), 0.9)
+		load_model(city_group, "hy3d/hy3d_house.glb", Vector3(-5.6, 0, -0.7), -5.0, 7.8, Color(0.90, 0.84, 0.78), 0.9)
+		load_model(city_group, "hy3d/hy3d_house.glb", Vector3(0.6, 0, -0.4), 3.0, 7.4, Color(1.0, 0.94, 0.86), 0.9)
+		load_model(city_group, "hy3d/hy3d_house.glb", Vector3(6.4, 0, -0.8), -7.0, 8.0, Color(0.88, 0.82, 0.76), 0.9)
+		load_model(city_group, "hy3d/hy3d_house.glb", Vector3(11.8, 0, -0.3), 10.0, 6.8, Color(0.94, 0.88, 0.80), 0.9)
+	else:
+		mega_building(city_group, Vector3(-7.5, 0, -1.2), 4.0, 0.62, 0)
+		mega_building(city_group, Vector3(1.8, 0, -1.6), -3.0, 0.58, 1)
+		mega_building(city_group, Vector3(9.5, 0, -2.0), 6.0, 0.66, 2)
 	mega_building(city_group, Vector3(-11.5, 0, -6.5), 10.0, 0.72, 3)
 	mega_building(city_group, Vector3(6.0, 0, -7.0), -6.0, 0.78, 4)
 	mega_building(city_group, Vector3(-2.0, 0, -8.5), 2.0, 0.85, 5)
@@ -1239,7 +1323,7 @@ func _ready() -> void:
 
 	# plane in sky (breakup event)
 	plane = make_plane(root)
-	plane.scale = Vector3.ONE * 1.28
+	plane.scale = Vector3.ONE * 1.0
 	plane.position = Vector3(-26, 14.5, -20)
 	plane.rotation_degrees = Vector3(0, 8, 2)
 	flash_ball = sph(root, Vector3(0, 12, -16), Vector3.ONE * 0.1, alpha_mat(Color(1.0, 0.62, 0.30, 0.13)))
@@ -1309,6 +1393,7 @@ func _ready() -> void:
 	fence_run(root, Vector3(12.8, 0, 2.7), Vector3(21.2, 0, 2.7))
 	fence_run(root, Vector3(12.8, 0, 1.9), Vector3(12.8, 0, -4.6))
 	fence_run(root, Vector3(21.2, 0, 1.9), Vector3(21.2, 0, -4.6))
+	tape_group = police_tape(root)
 	load_mega(root, "concrete_rubble_pile/tgdtfg0da_tier_3.gltf", Vector3(14.1, 0, 1.9), 30.0, 0.62)
 	load_mega(root, "bricks_rubble/rjgse_tier_3.gltf", Vector3(19.9, 0.02, 0.9), -45.0, 1.5)
 	load_mega(root, "bricks_rubble/rjgse_tier_3.gltf", Vector3(15.2, 0.02, -4.3), 80.0, 1.25)
@@ -1570,8 +1655,8 @@ const CAM_KEYS := [
 	[20.15, Vector3(-7.5, 4.6, 8.6), Vector3(-1.2, 6.6, -2.0), 54.0],
 	[20.9, Vector3(-4.9, 3.6, 10.6), Vector3(-1.3, 5.8, -1.6), 54.0],
 	[22.2, Vector3(-2.9, 2.0, 10.2), Vector3(-0.1, 2.35, -0.4), 54.0],
-	[23.6, Vector3(1.6, 1.8, 9.4), Vector3(-0.3, 1.85, -0.2), 54.0],
-	[25.2, Vector3(4.6, 1.8, 8.6), Vector3(-0.4, 2.05, -0.3), 52.0],
+	[23.6, Vector3(-4.4, 1.7, 9.4), Vector3(0.4, 2.0, -0.3), 52.0],
+	[25.2, Vector3(5.4, 1.35, 7.4), Vector3(-0.7, 2.2, -0.4), 50.0],
 	[26.8, Vector3(2.2, 2.8, 4.2), Vector3(0.55, 3.55, -0.7), 46.0],
 	[28.4, Vector3(0.6, 3.1, 3.6), Vector3(0.55, 3.55, -0.7), 44.0],
 	[29.8, Vector3(6.5, 3.4, 7.5), Vector3(13.0, 5.0, -3.0), 54.0],
@@ -1871,59 +1956,136 @@ func _update(time: float) -> void:
 		cloud_big.scale = Vector3(cb2, cb2 * 0.88, cb2)
 		cloud_big.position.y = 0.2 + bu * 2.6
 
+	# police tape pops in on «الحكومة مانعة» (literal word-event), flutters
+	if tape_group:
+		tape_group.visible = time >= EV["gov"] - 0.25 and time < EV["years"] + 1.2
+		if tape_group.visible:
+			var tp := 1.0 + bump(time, EV["gov"], 0.22) * 0.04
+			tape_group.scale = Vector3(tp, 1.0 + sin(time * 5.5) * 0.008, tp)
+
 	# ---- soldiers ACTING (Glimmer beats, Harbor-filtered; no lip movement) ----
 	var close_u := clamp01((time - EV["caught"]) / 1.2) * (1.0 - clamp01((time - EV["strongest"]) / 1.0))
 	# reaction pops on key words; freeze (bob=0) at tick; step-back at explode/tick
 	var pop1 := 1.0 + bump(time, EV["tree"], 0.22) * 0.07 + bump(time, EV["explode"], 0.22) * 0.09 + bump(time, EV["discover"], 0.25) * 0.08 + bump(time, EV["tick"], 0.18) * 0.06
 	var back1 := bump(time, EV["explode"], 0.5) * 0.35 + bump(time, EV["tick"], 0.6) * 0.22
 	var freeze: bool = absf(time - EV["tick"]) < 0.45
+	# MOVING acting (indal 2026-12-22: like Palmer — walk through scene,
+	# gestures in motion, varied soldier setups; pose by distance/stride)
+	# s1: hook shocked -> steps toward bomb pointing at discover -> freeze at
+	# tick -> walks back left in shock as second-bomb beat starts
+	var s1_step := seg_u(time, EV["discover"] - 0.6, EV["discover"] + 0.9)
+	var s1_retreat := seg_u(time, EV["tick"] + 0.7, EV["second"] + 0.4)
+	var s1x := lerpf(-1.75, -1.05, s1_step) - s1_retreat * 1.5 - back1
+	var s1z := lerpf(0.15, 2.35, close_u) + s1_retreat * 0.5
 	var s1pose := "soldier_shocked"
-	if time > EV["tree"] + 0.7 and time < EV["explode"] - 0.4:
+	if s1_retreat > 0.02 and s1_retreat < 0.98:
+		s1pose = walk_pose(s1_retreat * 1.5)
+	elif s1_step > 0.02 and s1_step < 0.98 and time > EV["caught"]:
+		s1pose = walk_pose(s1_step * 0.9)
+	elif time > EV["tree"] + 0.7 and time < EV["explode"] - 0.4:
+		s1pose = "soldier_point_up"
+	elif time > EV["discover"] + 0.9 and time < EV["second"]:
 		s1pose = "soldier_point_up"
 	elif time > EV["second"] and time < EV["strongest"]:
 		s1pose = "soldier_point_up"
 	elif time > EV["strongest"] + 1.2:
 		s1pose = "soldier_point_up"
-	place("s1", s1pose, Vector3(-1.75 - back1, 0, lerpf(0.15, 2.35, close_u)), false,
-		0.0 if freeze else idle(time, 0.4) + bump(time, EV["discover"], 0.2) * 0.05, pop1,
-		time < EV["second"] or time > EV["strongest"], -3.0 if freeze else bump(time, EV["explode"], 0.3) * -6.0, 1.10, lerpf(0.94, 1.16, close_u))
+	var s1_walking: bool = s1pose.begins_with("soldier_walk")
+	place("s1", s1pose, Vector3(s1x, 0, s1z), s1_retreat > 0.02 and s1_retreat < 0.98,
+		absf(sin(time * 9.0)) * 0.035 if s1_walking else (0.0 if freeze else idle(time, 0.4) + bump(time, EV["discover"], 0.2) * 0.05), pop1,
+		time < EV["second"] + 0.6 or time > EV["strongest"], -3.0 if freeze else bump(time, EV["explode"], 0.3) * -6.0, 1.10, lerpf(0.94, 1.16, close_u))
+	# s2: walks in from right with flashlight -> kneels to inspect at discover
+	# -> stands shocked at tick -> walks out right
+	var s2_in := seg_u(time, EV["caught"] - 0.4, EV["soldiers"] + 0.25)
+	var s2_out := seg_u(time, EV["tick"] + 0.8, EV["second"] + 0.5)
+	var s2x := lerpf(4.6, 1.95, s2_in) + s2_out * 2.2 + back1 * 0.7
+	var s2z := lerpf(3.4, 2.45, s2_in) + s2_out * 0.4
+	if time < EV["caught"] - 0.4:
+		s2x = 1.95
+		s2z = lerpf(0.0, 2.45, close_u)
 	var s2pose := "soldier_shocked"
-	if time > EV["discover"] + 0.35 and not freeze:
+	if s2_out > 0.02 and s2_out < 0.98:
+		s2pose = walk_pose(s2_out * 2.2)
+	elif s2_in > 0.02 and s2_in < 0.98 and time > EV["caught"] - 0.4:
+		s2pose = walk_pose(s2_in * 3.0)
+	elif time > EV["discover"] + 0.35 and not freeze and time < EV["tick"] + 0.8:
 		s2pose = "soldier_kneel_inspect"
-	elif time > EV["tick"] + 0.8 and time < EV["second"]:
-		s2pose = "soldier_kneel_inspect"
-	place("s2", s2pose, Vector3(1.95 + back1 * 0.7, 0, lerpf(0.0, 2.45, close_u)), true,
-		0.0 if freeze else idle(time, 1.7), 1.0 + bump(time, EV["discover"], 0.25) * 0.06 + bump(time, EV["tick"], 0.18) * 0.07,
-		time < EV["second"] or time > EV["strongest"], 3.0 if freeze else 0.0, 1.0, lerpf(0.92, 1.22, close_u))
+	var s2_walking: bool = s2pose.begins_with("soldier_walk")
+	place("s2", s2pose, Vector3(s2x, 0, s2z), not s2_walking,
+		absf(sin(time * 9.0 + 1.0)) * 0.035 if s2_walking else (0.0 if freeze else idle(time, 1.7)), 1.0 + bump(time, EV["discover"], 0.25) * 0.06 + bump(time, EV["tick"], 0.18) * 0.07,
+		time < EV["second"] + 0.6 or time > EV["strongest"], 3.0 if freeze else 0.0, 1.0, lerpf(0.92, 1.22, close_u))
+	# s3: walks in left -> crosses foreground to right pointing -> shocked tick
 	var walk_u := clamp01((time - EV["soldiers"] + 2.4) / 2.8)
-	var s3x := lerpf(-5.2, -2.85, ease_out(walk_u))
+	var s3_cross := seg_u(time, EV["discover"] + 1.2, EV["tick"] + 0.6)
+	var s3x := lerpf(-5.2, -2.85, ease_out(walk_u)) + s3_cross * 4.6
+	var s3z := 3.3 - s3_cross * 0.7
 	var s3pose := "soldier_stand"
-	if walk_u > 0.02 and walk_u < 0.98:
-		s3pose = "soldier_walk1" if int(walk_u * 14.0) % 2 == 0 else "soldier_walk2"
+	if s3_cross > 0.02 and s3_cross < 0.98:
+		s3pose = walk_pose(s3_cross * 4.6)
+	elif walk_u > 0.02 and walk_u < 0.98:
+		s3pose = walk_pose(walk_u * 2.35)
 	elif time > EV["tick"] - 0.3 and time < EV["second"]:
 		s3pose = "soldier_shocked"
 	elif time > EV["discover"]:
 		s3pose = "soldier_point_up"
-	place("s3", s3pose, Vector3(s3x, 0, 3.3), false, absf(sin(walk_u * 22.0)) * 0.03 if walk_u < 0.98 else (0.0 if freeze else idle(time, 2.9)),
-		1.0 + bump(time, EV["tick"], 0.18) * 0.06, time > EV["caught"] - 2.2 and (time < EV["second"] or time > EV["strongest"]), 0.0, 0.97, 1.05)
-	place("s4", "soldier_shocked" if (time > EV["mud"] - 0.2 and time < EV["mud"] + 2.4) else "soldier_stand",
-		Vector3(18.35 + bump(time, EV["mud"], 0.5) * 0.4, 0, 2.15), false, idle(time, 4.1),
-		1.0 + bump(time, EV["mud"], 0.22) * 0.09, time > EV["second"] - 1.0 and time < EV["years"] + 1.0,
+	var s3_walking: bool = s3pose.begins_with("soldier_walk")
+	place("s3", s3pose, Vector3(s3x, 0, s3z), false, absf(sin(time * 9.0 + 2.0)) * 0.035 if s3_walking else (0.0 if freeze else idle(time, 2.9)),
+		1.0 + bump(time, EV["tick"], 0.18) * 0.06, time > EV["caught"] - 2.2 and (time < EV["second"] + 0.6 or time > EV["strongest"]), 0.0, 0.97, 1.05)
+	# s4 crater guard: walks arc around crater rim -> stops at police tape,
+	# points at «الحكومة مانعة», shocked at mud
+	var s4_arc := seg_u(time, EV["mud"] + 0.8, EV["gov"] - 0.2)
+	var s4_ang := lerpf(0.55, 1.25, s4_arc)
+	var s4x := 17.0 + cos(s4_ang) * 4.35
+	var s4z := -1.5 + sin(s4_ang) * 3.55
+	if time < EV["mud"] + 0.8:
+		s4x = 18.35 + bump(time, EV["mud"], 0.5) * 0.4
+		s4z = 2.15
+	var s4pose := "soldier_stand"
+	if s4_arc > 0.02 and s4_arc < 0.98:
+		s4pose = walk_pose(s4_arc * 3.2)
+	elif time > EV["gov"] - 0.2 and time < EV["years"]:
+		s4pose = "soldier_point_up"
+	elif time > EV["mud"] - 0.2 and time < EV["mud"] + 2.4:
+		s4pose = "soldier_shocked"
+	var s4_walking: bool = s4pose.begins_with("soldier_walk")
+	place("s4", s4pose, Vector3(s4x, 0, s4z), s4_walking, absf(sin(time * 9.0 + 3.0)) * 0.035 if s4_walking else idle(time, 4.1),
+		1.0 + bump(time, EV["mud"], 0.22) * 0.09 + bump(time, EV["gov"], 0.22) * 0.07, time > EV["second"] - 1.0 and time < EV["years"] + 1.0,
 		bump(time, EV["mud"], 0.3) * -7.0, 0.95, 1.06)
-	# official: gravity — stand, point at secret, shocked at switch, grave stand at locked
+	# official s5: walks to desk -> points at secret -> steps back shocked at
+	# switch -> walks toward switch, grave point at locked
+	var s5_in := seg_u(time, EV["years"] - 0.6, EV["document"] + 0.5)
+	var s5_back := seg_u(time, EV["switch"] - 0.2, EV["switch"] + 0.9)
+	var s5_fwd := seg_u(time, EV["locked"] - 0.4, EV["locked"] + 1.1)
+	var s5x := lerpf(24.2, 26.15, s5_in) - s5_back * 0.55 + s5_fwd * 0.85
+	var s5z := lerpf(0.6, -1.30, s5_in) + s5_back * 0.35 - s5_fwd * 0.25
 	var s5pose := "soldier_stand"
-	if time > EV["secret"] and time < EV["switch"] - 0.3:
+	if s5_fwd > 0.02 and s5_fwd < 0.98:
+		s5pose = walk_pose(s5_fwd * 0.9)
+	elif s5_back > 0.02 and s5_back < 0.98:
+		s5pose = walk_pose(s5_back * 0.65)
+	elif s5_in > 0.02 and s5_in < 0.98:
+		s5pose = walk_pose(s5_in * 2.7)
+	elif time > EV["secret"] and time < EV["switch"] - 0.3:
 		s5pose = "soldier_point_up"
 	elif time > EV["switch"] - 0.3 and time < EV["locked"] + 0.6:
 		s5pose = "soldier_shocked"
 	elif time > EV["locked"] + 0.6:
 		s5pose = "soldier_point_up"
-	place("s5", s5pose, Vector3(26.15, 0, -1.30), false,
-		idle(time, 5.3) * (0.4 if time > EV["secret"] else 1.0),
+	var s5_walking: bool = s5pose.begins_with("soldier_walk")
+	place("s5", s5pose, Vector3(s5x, 0, s5z), s5_back > 0.02 and s5_back < 0.98,
+		absf(sin(time * 8.0 + 4.0)) * 0.03 if s5_walking else idle(time, 5.3) * (0.4 if time > EV["secret"] else 1.0),
 		1.0 + bump(time, EV["secret"], 0.25) * 0.05 + bump(time, EV["locked"], 0.3) * 0.06,
 		time > EV["years"] - 0.8 and time < EV["strongest"], 2.0, 1.08, 1.26)
-	place("s6", "soldier_shocked" if (time > EV["breakup"] - 0.2 and time < EV["breakup"] + 2.0) else "soldier_point_up",
-		Vector3(-15.8, 0, -1.6), true, idle(time, 6.2), 1.0 + bump(time, EV["breakup"], 0.22) * 0.08,
+	# s6 field watcher: walks across field during plane beat, points up
+	var s6_walk := seg_u(time, EV["date"] + 0.4, EV["breakup"] + 1.6)
+	var s6x := lerpf(-17.5, -13.8, s6_walk)
+	var s6pose := "soldier_point_up"
+	if s6_walk > 0.02 and s6_walk < 0.98 and not (time > EV["breakup"] - 0.2 and time < EV["breakup"] + 1.2):
+		s6pose = walk_pose(s6_walk * 3.7)
+	elif time > EV["breakup"] - 0.2 and time < EV["breakup"] + 2.0:
+		s6pose = "soldier_shocked"
+	var s6_walking: bool = s6pose.begins_with("soldier_walk")
+	place("s6", s6pose, Vector3(s6x, 0, -1.6 + s6_walk * 0.8), not s6_walking, absf(sin(time * 9.0 + 5.0)) * 0.035 if s6_walking else idle(time, 6.2), 1.0 + bump(time, EV["breakup"], 0.22) * 0.08,
 		time > EV["date"] and time < EV["disaster"] + 0.8)
 
 func _process(delta: float) -> void:
