@@ -1,0 +1,49 @@
+name: tideframe-frame
+on:
+  push:
+    paths:
+      - 'tideframe/**'
+      - '.github/workflows/tideframe.yml'
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: tools
+        run: |
+          which google-chrome chromium chromium-browser ffmpeg ffprobe || true
+          google-chrome --version || chromium --version || true
+          ffmpeg -version | head -1
+          mkdir -p "$HOME/bin"
+          REAL=$(command -v google-chrome || command -v chromium || command -v chromium-browser)
+          printf '#!/bin/sh\nexec %s --no-sandbox --enable-unsafe-swiftshader --use-angle=swiftshader "$@"\n' "$REAL" > "$HOME/bin/google-chrome"
+          chmod +x "$HOME/bin/google-chrome"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: render tideframe lighthouse draft
+        working-directory: tideframe
+        run: |
+          npm install --prefix .runtime --no-save --ignore-scripts --no-audit --no-fund three@0.186.0
+          node scripts/make.mjs doctor --isolated-host
+          node scripts/make.mjs draft --isolated-host
+          ls -R exports
+          MP4=$(find exports -name short.mp4 | head -1)
+          echo "MP4=$MP4"
+          ffmpeg -y -ss 2.5 -i "$MP4" -frames:v 1 ../tideframe-frame.jpg
+          ffmpeg -y -ss 0.5 -i "$MP4" -frames:v 1 ../tideframe-frame-early.jpg
+          ffmpeg -y -ss 4.2 -i "$MP4" -frames:v 1 ../tideframe-frame-late.jpg
+          cp "$MP4" ../tideframe-test.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tideframe-frame
+          path: |
+            tideframe-frame.jpg
+            tideframe-frame-early.jpg
+            tideframe-frame-late.jpg
+            tideframe-test.mp4
