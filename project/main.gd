@@ -158,15 +158,35 @@ func build_character(shirt: Color, apron: Color, hair_c: Color, glasses: bool) -
 	var torso := Node3D.new()
 	torso.position = Vector3(0, 0.78, 0)
 	root.add_child(torso)
-	var body := sph(torso, Vector3(0, 0.34, 0), 0.34, mat(shirt, 0.8), Vector3(0.92, 1.12, 0.72))
+	# torso outfit: tapered capsule (Tideframe-like), NOT an egg
+	var body := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.31
+	cap.height = 0.86
+	cap.radial_segments = 24
+	cap.rings = 12
+	cap.material = mat(shirt, 0.75)
+	body.mesh = cap
+	body.position = Vector3(0, 0.36, 0)
+	body.scale = Vector3(1.02, 1.0, 0.68)
 	body.name = "body"
-	box(torso, Vector3(0, 0.30, 0.215), Vector3(0.42, 0.52, 0.05), pbr("denim_fabric", apron, 0.95, 2.0))
-	box(torso, Vector3(0, 0.16, 0.25), Vector3(0.24, 0.16, 0.03), mat(apron.darkened(0.15), 0.95))
-	torus(torso, Vector3(0, 0.68, 0), 0.13, 0.19, mat(Color(0.75, 0.22, 0.18), 0.85), Vector3(PI / 2, 0, 0))
+	torso.add_child(body)
+	# apron panel with straps, pocket, buttons, stitching strip
+	box(torso, Vector3(0, 0.30, 0.20), Vector3(0.44, 0.56, 0.045), pbr("denim_fabric", apron, 0.95, 2.0))
+	box(torso, Vector3(-0.15, 0.62, 0.17), Vector3(0.07, 0.22, 0.04), mat(apron.darkened(0.12), 0.95), Vector3(0, 0, 0.18))
+	box(torso, Vector3(0.15, 0.62, 0.17), Vector3(0.07, 0.22, 0.04), mat(apron.darkened(0.12), 0.95), Vector3(0, 0, -0.18))
+	box(torso, Vector3(0, 0.14, 0.235), Vector3(0.26, 0.17, 0.03), mat(apron.darkened(0.18), 0.95))
+	box(torso, Vector3(0, 0.14, 0.255), Vector3(0.26, 0.025, 0.012), mat(Color(0.92, 0.78, 0.45), 0.8))
+	for by in [0.52, 0.42, 0.32]:
+		sph(torso, Vector3(0.19, by, 0.225), 0.022, mat(Color(0.95, 0.80, 0.42), 0.4, 0.3))
+	box(torso, Vector3(0, 0.03, 0.10), Vector3(0.50, 0.07, 0.34), mat(shirt.darkened(0.25), 0.85))
+	# scarf collar (torus lies horizontal by default)
+	torus(torso, Vector3(0, 0.72, 0), 0.14, 0.21, mat(Color(0.78, 0.20, 0.16), 0.85))
+	box(torso, Vector3(0.10, 0.52, 0.20), Vector3(0.13, 0.30, 0.04), mat(Color(0.78, 0.20, 0.16), 0.85), Vector3(0, 0, 0.12))
 	# arms: shoulder+elbow stick, NO sleeves
 	var arms := {}
 	for side in ["l", "r"]:
-		var sx := -0.32 if side == "l" else 0.32
+		var sx := -0.33 if side == "l" else 0.33
 		var shoulder := limb(torso, Vector3(sx, 0.58, 0), 0.34, 0.032, ink)
 		var elbow := limb(shoulder, Vector3(0, -0.34, 0), 0.32, 0.03, ink)
 		sph(elbow, Vector3(0, -0.34, 0), 0.065, ink)
@@ -176,10 +196,16 @@ func build_character(shirt: Color, apron: Color, hair_c: Color, glasses: bool) -
 	head.position = Vector3(0, 0.78, 0)
 	torso.add_child(head)
 	sph(head, Vector3(0, 0.34, 0), 0.40, skin, Vector3(1.0, 0.96, 0.92))
-	sph(head, Vector3(0, 0.52, -0.10), 0.39, mat(hair_c, 0.9), Vector3(1.02, 0.72, 0.95))
-	sph(head, Vector3(-0.20, 0.62, 0.16), 0.13, mat(hair_c, 0.9))
-	sph(head, Vector3(0.05, 0.70, 0.10), 0.14, mat(hair_c, 0.9))
-	sph(head, Vector3(0.26, 0.60, 0.14), 0.12, mat(hair_c, 0.9))
+	# hair only top/back/sides, face fully clear; rust cap like Tideframe frame
+	sph(head, Vector3(0, 0.58, -0.14), 0.37, mat(hair_c, 0.9), Vector3(1.02, 0.62, 0.92))
+	sph(head, Vector3(-0.34, 0.42, -0.02), 0.14, mat(hair_c, 0.9), Vector3(0.7, 1.1, 0.9))
+	sph(head, Vector3(0.34, 0.42, -0.02), 0.14, mat(hair_c, 0.9), Vector3(0.7, 1.1, 0.9))
+	var capm := mat(Color(0.82, 0.24, 0.16), 0.8)
+	sph(head, Vector3(0, 0.66, -0.05), 0.36, capm, Vector3(1.04, 0.52, 0.98))
+	cyl(head, Vector3(0, 0.60, 0.10), 0.37, 0.07, capm.darkened(0.15))
+	sph(head, Vector3(0, 0.84, -0.05), 0.09, capm)
+	sph(head, Vector3(-0.24, 0.56, 0.24), 0.11, mat(hair_c, 0.9))
+	sph(head, Vector3(0.24, 0.56, 0.24), 0.11, mat(hair_c, 0.9))
 	var eye_l := sph(head, Vector3(-0.14, 0.36, 0.355), 0.045, ink, Vector3(0.8, 1.25, 0.5))
 	var eye_r := sph(head, Vector3(0.14, 0.36, 0.355), 0.045, ink, Vector3(0.8, 1.25, 0.5))
 	sph(head, Vector3(-0.125, 0.40, 0.39), 0.014, mat(Color.WHITE, 0.3, 0, 0.6))
@@ -191,8 +217,8 @@ func build_character(shirt: Color, apron: Color, hair_c: Color, glasses: bool) -
 	sph(head, Vector3(-0.26, 0.22, 0.30), 0.055, mat(Color(0.96, 0.62, 0.55, 0.8), 0.8), Vector3(1, 0.7, 0.4))
 	sph(head, Vector3(0.26, 0.22, 0.30), 0.055, mat(Color(0.96, 0.62, 0.55, 0.8), 0.8), Vector3(1, 0.7, 0.4))
 	if glasses:
-		torus(head, Vector3(-0.14, 0.37, 0.38), 0.085, 0.105, ink)
-		torus(head, Vector3(0.14, 0.37, 0.38), 0.085, 0.105, ink)
+		torus(head, Vector3(-0.14, 0.37, 0.38), 0.085, 0.105, ink, Vector3(PI / 2, 0, 0))
+		torus(head, Vector3(0.14, 0.37, 0.38), 0.085, 0.105, ink, Vector3(PI / 2, 0, 0))
 		box(head, Vector3(0, 0.40, 0.38), Vector3(0.10, 0.02, 0.02), ink)
 	return {"root": root, "torso": torso, "head": head, "arms": arms, "legs": legs,
 		"eye_l": eye_l, "eye_r": eye_r, "brow_l": brow_l, "brow_r": brow_r, "mouth": mouth}
@@ -225,8 +251,8 @@ func build_environment() -> void:
 	var wall_m := pbr("painted_plaster_wall", Color(0.93, 0.88, 0.80), 0.95, 2.0)
 	var wall2_m := pbr("yellow_plaster", Color(0.88, 0.80, 0.68), 0.95, 2.0)
 	var floor_m := pbr("weathered_brown_planks", Color(0.72, 0.58, 0.44), 0.8, 3.0)
-	var cab_m := mat(Color(0.20, 0.38, 0.36), 0.65)
-	var cab2_m := mat(Color(0.16, 0.31, 0.30), 0.65)
+	var cab_m := mat(Color(0.30, 0.52, 0.48), 0.6)
+	var cab2_m := mat(Color(0.24, 0.44, 0.41), 0.6)
 	var counter_m := pbr("dark_paneled_wood", Color(0.55, 0.42, 0.32), 0.55, 2.0)
 	var steel := mat(Color(0.72, 0.75, 0.78), 0.35, 0.85)
 	var dark := mat(Color(0.12, 0.12, 0.14), 0.6)
@@ -277,7 +303,7 @@ func build_environment() -> void:
 		var shade := cyl(self, Vector3(px, 2.42, 0.6), 0.24, 0.22, mat(Color(0.16, 0.16, 0.18), 0.5, 0.4))
 		shade.scale = Vector3(1, 1, 1)
 		sph(self, Vector3(px, 2.32, 0.6), 0.07, mat(Color(1.0, 0.82, 0.55), 0.4, 0, 2.2))
-		omni(self, Vector3(px, 2.25, 0.6), Color(1.0, 0.85, 0.65), 0.85, 6.0)
+		omni(self, Vector3(px, 2.25, 0.6), Color(1.0, 0.85, 0.65), 1.25, 7.0)
 	# counter run along back wall + cabinets + handles
 	box(self, Vector3(0.1, 0.45, -2.62), Vector3(5.6, 0.9, 0.66), cab_m)
 	box(self, Vector3(0.1, 0.93, -2.60), Vector3(5.75, 0.07, 0.74), counter_m)
@@ -386,30 +412,47 @@ func build_environment() -> void:
 		box(self, Vector3(-14 + i * 3.6, 0.035, -9.5), Vector3(1.6, 0.02, 0.16), mat(Color(0.92, 0.88, 0.70), 0.9))
 	box(self, Vector3(4, 0.0, -13.6), Vector3(44, 0.07, 2.4), pbr("sandstone_blocks_08", Color(0.80, 0.76, 0.70), 0.95, 8.0)) # far sidewalk
 	# house exterior wall hint around window/door side
-	box(self, Vector3(0, 1.55, -3.22), Vector3(6.8, 3.2, 0.1), pbr("yellow_plaster", Color(0.90, 0.82, 0.70), 0.95, 3.0))
-	box(self, Vector3(3.48, 1.55, 0), Vector3(0.1, 3.2, 6.8), pbr("yellow_plaster", Color(0.90, 0.82, 0.70), 0.95, 3.0))
-	# NOTE exterior skin has no window/door holes visually from inside (inside walls are separate);
-	# camera exits via door opening in inner wall then travels outside x>3.6.
+	# exterior skin WITH matching window + door holes (camera never through wall)
+	var skin_m := pbr("yellow_plaster", Color(0.90, 0.82, 0.70), 0.95, 3.0)
+	box(self, Vector3(-1.4, 1.55, -3.22), Vector3(3.8, 3.2, 0.1), skin_m)
+	box(self, Vector3(2.9, 1.55, -3.22), Vector3(0.8, 3.2, 0.1), skin_m)
+	box(self, Vector3(1.5, 0.52, -3.22), Vector3(2.0, 1.05, 0.1), skin_m)
+	box(self, Vector3(1.5, 2.82, -3.22), Vector3(2.0, 0.56, 0.1), skin_m)
+	box(self, Vector3(3.48, 1.55, -1.15), Vector3(0.1, 3.2, 3.7), skin_m)
+	box(self, Vector3(3.48, 1.55, 2.6), Vector3(0.1, 3.2, 1.4), skin_m)
+	box(self, Vector3(3.48, 2.62, 1.3), Vector3(0.1, 0.95, 1.2), skin_m)
+	omni(self, Vector3(1.5, 2.0, -2.2), Color(0.85, 0.92, 1.0), 0.9, 5.0) # window daylight fill
 	# building: 30 floors, base ON far sidewalk/land, contact plinth + entrance
 	var bld := Node3D.new()
 	bld.position = Vector3(5.0, 0, -21.0)
 	add_child(bld)
-	var bld_m := pbr("sandstone_blocks_08", Color(0.82, 0.74, 0.62), 0.95, 6.0)
+	var bld_m := pbr("sandstone_blocks_08", Color(0.72, 0.62, 0.50), 0.95, 6.0)
 	box(bld, Vector3(0, 0.35, 0), Vector3(13.4, 0.7, 6.4), mat(Color(0.45, 0.42, 0.40), 0.95)) # plinth grounded
 	box(bld, Vector3(0, 14.2, 0), Vector3(12.0, 27.4, 5.6), bld_m)
 	box(bld, Vector3(0, 28.15, 0), Vector3(12.6, 0.5, 6.2), mat(Color(0.40, 0.34, 0.30), 0.9))
 	box(bld, Vector3(0, 1.25, 2.95), Vector3(2.4, 2.5, 0.35), mat(Color(0.25, 0.28, 0.32), 0.6)) # entrance
 	box(bld, Vector3(0, 2.75, 3.25), Vector3(3.2, 0.18, 1.1), mat(Color(0.55, 0.32, 0.26), 0.8))
+	for px2 in range(8):
+		box(bld, Vector3(-5.6 + px2 * 1.6, 14.2, 2.86), Vector3(0.28, 27.4, 0.14), mat(Color(0.58, 0.48, 0.38), 0.95))
 	for f in range(30):
 		var fy := 1.55 + f * 0.9
-		box(bld, Vector3(0, fy - 0.42, 2.83), Vector3(12.05, 0.07, 0.06), mat(Color(0.70, 0.62, 0.52), 0.9))
+		box(bld, Vector3(0, fy - 0.42, 2.86), Vector3(12.05, 0.09, 0.10), mat(Color(0.55, 0.46, 0.36), 0.9))
 		for w in range(7):
 			var wx := -4.8 + w * 1.6
 			if f == 19 and w >= 3 and w <= 4:
 				continue # resident open apartment
 			var warm := f < 5
-			var wm := mat(Color(1.0, 0.72, 0.38) if warm else Color(0.45, 0.62, 0.82), 0.35, 0.1, 1.5 if warm else 0.55)
-			var win := box(bld, Vector3(wx, fy, 2.83), Vector3(0.95, 0.62, 0.06), wm)
+			var lit := (f * 7 + w * 3) % 4 != 0
+			box(bld, Vector3(wx, fy, 2.84), Vector3(1.08, 0.74, 0.08), mat(Color(0.30, 0.28, 0.26), 0.7))
+			var gc := Color(1.0, 0.70, 0.36) if warm else (Color(0.42, 0.60, 0.82) if lit else Color(0.22, 0.32, 0.46))
+			var wm := mat(gc, 0.22, 0.35, 1.15 if warm else (0.38 if lit else 0.05))
+			var win := box(bld, Vector3(wx, fy, 2.90), Vector3(0.92, 0.60, 0.05), wm)
+			box(bld, Vector3(wx, fy, 2.94), Vector3(0.05, 0.60, 0.03), mat(Color(0.30, 0.28, 0.26), 0.7))
+			if f % 3 == 0:
+				box(bld, Vector3(wx, fy - 0.48, 3.12), Vector3(1.25, 0.07, 0.55), mat(Color(0.50, 0.42, 0.34), 0.9))
+				box(bld, Vector3(wx, fy - 0.22, 3.38), Vector3(1.25, 0.05, 0.05), mat(Color(0.35, 0.33, 0.32), 0.6, 0.4))
+			if (f + w) % 5 == 0:
+				box(bld, Vector3(wx + 0.62, fy - 0.30, 2.95), Vector3(0.34, 0.28, 0.22), mat(Color(0.80, 0.82, 0.84), 0.6, 0.3))
 			if warm:
 				lower_windows.append(win)
 			else:
@@ -422,12 +465,14 @@ func build_environment() -> void:
 	box(apt, Vector3(0, 0.85, -0.35), Vector3(3.4, 1.9, 0.12), mat(Color(0.88, 0.80, 0.70), 0.95))
 	box(apt, Vector3(-1.7, 0.85, 0.7), Vector3(0.12, 1.9, 2.2), mat(Color(0.85, 0.78, 0.68), 0.95))
 	box(apt, Vector3(1.7, 0.85, 0.7), Vector3(0.12, 1.9, 2.2), mat(Color(0.85, 0.78, 0.68), 0.95))
-	box(apt, Vector3(0, 1.85, 0.7), Vector3(3.5, 0.12, 2.3), mat(Color(0.90, 0.85, 0.76), 0.95))
+	box(apt, Vector3(0, 0.42, 1.78), Vector3(3.4, 0.06, 0.06), mat(Color(0.35, 0.33, 0.32), 0.6, 0.4))
+	for rx in range(7):
+		cyl(apt, Vector3(-1.5 + rx * 0.5, 0.22, 1.78), 0.025, 0.44, mat(Color(0.35, 0.33, 0.32), 0.6, 0.4))
 	# sofa
-	box(apt, Vector3(-0.3, 0.32, 0.55), Vector3(1.9, 0.42, 0.85), mat(Color(0.35, 0.50, 0.62), 1.0))
-	box(apt, Vector3(-0.3, 0.72, 0.18), Vector3(1.9, 0.65, 0.28), mat(Color(0.32, 0.46, 0.58), 1.0))
-	box(apt, Vector3(-1.32, 0.58, 0.55), Vector3(0.28, 0.55, 0.85), mat(Color(0.32, 0.46, 0.58), 1.0))
-	box(apt, Vector3(0.72, 0.58, 0.55), Vector3(0.28, 0.55, 0.85), mat(Color(0.32, 0.46, 0.58), 1.0))
+	box(apt, Vector3(-0.3, 0.32, 0.55), Vector3(1.9, 0.42, 0.85), mat(Color(0.28, 0.55, 0.55), 1.0))
+	box(apt, Vector3(-0.3, 0.72, 0.18), Vector3(1.9, 0.65, 0.28), mat(Color(0.24, 0.48, 0.48), 1.0))
+	box(apt, Vector3(-1.32, 0.58, 0.55), Vector3(0.28, 0.55, 0.85), mat(Color(0.24, 0.48, 0.48), 1.0))
+	box(apt, Vector3(0.72, 0.58, 0.55), Vector3(0.28, 0.55, 0.85), mat(Color(0.24, 0.48, 0.48), 1.0))
 	box(apt, Vector3(0.95, 0.55, 0.55), Vector3(0.55, 0.14, 0.70), mat(Color(0.80, 0.45, 0.35), 1.0)) # blanket
 	cyl(apt, Vector3(1.35, 0.65, 0.15), 0.035, 1.3, dark)
 	sph(apt, Vector3(1.35, 1.38, 0.15), 0.16, mat(Color(0.75, 0.85, 1.0), 0.4, 0, 1.2))
@@ -475,9 +520,9 @@ func _ready() -> void:
 	sky.sky_material = pano
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.78
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.92
+	env.tonemap_exposure = 1.02
 	env.tonemap_white = 4.5
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.0
@@ -496,9 +541,9 @@ func _ready() -> void:
 	sun.directional_shadow_max_distance = 80.0
 	add_child(sun)
 	build_environment()
-	hero = build_character(Color(0.16, 0.48, 0.50), Color(0.25, 0.38, 0.62), Color(0.32, 0.20, 0.13), true)
+	hero = build_character(Color(0.88, 0.48, 0.18), Color(0.22, 0.36, 0.60), Color(0.32, 0.20, 0.13), true)
 	add_child(hero.root)
-	resident = build_character(Color(0.45, 0.58, 0.85), Color(0.45, 0.58, 0.85), Color(0.15, 0.12, 0.10), false)
+	resident = build_character(Color(0.90, 0.68, 0.25), Color(0.55, 0.30, 0.45), Color(0.15, 0.12, 0.10), false)
 	resident.root.scale = Vector3.ONE * 0.82
 	add_child(resident.root)
 	# carried bowl (hero hands)
@@ -507,7 +552,7 @@ func _ready() -> void:
 	cyl(bowl, Vector3(0, 0, 0), 0.19, 0.10, mat(Color(0.92, 0.92, 0.90), 0.4))
 	sph(bowl, Vector3(0, 0.06, 0), 0.16, mat(Color(0.88, 0.62, 0.35), 0.7), Vector3(1, 0.55, 1))
 	# steam puffs
-	var steam_m := mat(Color(1, 1, 1, 0.35), 1.0)
+	var steam_m := mat(Color(1, 1, 1, 0.16), 1.0)
 	steam_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	steam_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for i in range(14):
@@ -515,13 +560,14 @@ func _ready() -> void:
 		s.visible = false
 		steam.append(s)
 	# wave arcs
-	var wave_m := mat(Color(1.0, 0.62, 0.25), 0.4, 0, 2.4)
+	var wave_m := mat(Color(1.0, 0.60, 0.22, 0.55), 0.4, 0, 1.1)
+	wave_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for i in range(5):
-		var w := torus(self, Vector3.ZERO, 0.85, 1.0, wave_m, Vector3(0, 0, 0))
+		var w := torus(self, Vector3.ZERO, 0.90, 1.0, wave_m, Vector3(PI / 2, 0, 0))
 		w.visible = false
 		waves.append(w)
 	cam = Camera3D.new()
-	cam.fov = 52.0
+	cam.fov = 55.0
 	cam.near = 0.05
 	cam.far = 160.0
 	add_child(cam)
@@ -557,7 +603,7 @@ func apply_time(t: float) -> void:
 	var brow := 0.0
 	if t < 1.3:
 		fridge_open = ss(0.15, 0.7, t)
-		face_y = lerpf(-0.4, -2.6, ss(0.0, 0.5, t)) # turn to fridge (left/back)
+		face_y = lerpf(-0.4, -1.85, ss(0.0, 0.5, t)) # turn to fridge (left/back)
 		pose(hero, Vector3(-1.25, 0, 0.25), -0.35, Vector3(-0.35, 0, -0.2), -0.5,
 			0.08, 0.05, -0.08, 0.05, 0.10, 0.05)
 		if t > 0.75:
@@ -572,7 +618,7 @@ func apply_time(t: float) -> void:
 		walk_pose(hero, k * 3.55, true, t)
 	elif t < 4.3:
 		hp = Vector3(1.25, 0, -1.62)
-		face_y = 3.05 # face microwave/back wall (-z): model faces +z, rotate PI
+		face_y = 2.35 # three-quarter to microwave, face readable
 		mw_open = ss(2.9, 3.3, t) * (1.0 - ss(3.65, 3.95, t))
 		bowl_mode = 1 if t < 3.45 else 2
 		var press := ss(3.9, 4.05, t) * (1.0 - ss(4.15, 4.35, t))
@@ -584,7 +630,7 @@ func apply_time(t: float) -> void:
 		glow = 1.0
 		var pace := sin((t - 4.3) * 0.85)
 		hp = Vector3(1.05 + pace * 0.42, 0, -1.35 + absf(pace) * 0.12)
-		face_y = 2.7 + pace * 0.55
+		face_y = 2.15 + pace * 0.55
 		var step := sin((t - 4.3) * 3.4)
 		var peek := ss(7.6, 8.1, t) * (1.0 - ss(9.0, 9.5, t))
 		pose(hero,
@@ -601,7 +647,7 @@ func apply_time(t: float) -> void:
 		glow = 1.0 - ss(10.8, 11.2, t)
 		bowl_mode = 2 if t < 11.6 else 3
 		var shock := ss(12.6, 12.95, t) * (1.0 - ss(13.9, 14.5, t))
-		face_y = lerpf(3.0, 0.35, ss(11.8, 12.6, t)) # turn to camera for bite/shock
+		face_y = lerpf(2.35, 0.35, ss(11.8, 12.6, t)) # turn to camera for bite/shock
 		pose(hero,
 			Vector3(-0.8 - shock * 1.9, 0, 0.5 + shock * 0.5), -0.5 + shock * 0.3,
 			Vector3(-1.5 - shock * 1.2, 0, -0.5 - shock * 0.5), -1.15 + shock * 0.8,
@@ -620,7 +666,7 @@ func apply_time(t: float) -> void:
 	elif t < 38.5:
 		# analogy outside: hero waits by window inside, small acting
 		hp = Vector3(1.35, 0, -1.85)
-		face_y = 3.1
+		face_y = 2.45
 		bowl_mode = 3
 		var sway := sin(t * 1.4)
 		pose(hero, Vector3(-0.85, 0, 0.55), -0.55, Vector3(-0.35 + sway * 0.12, 0, -0.3), -0.8,
@@ -667,7 +713,7 @@ func apply_time(t: float) -> void:
 			var ph := fmod(t * 0.55 + i * 0.173, 1.0)
 			var base := Vector3(1.47, 1.45, -2.30) if t < 11.2 else bowl.position + Vector3(0, 0.12, 0)
 			s.position = base + Vector3(sin(i * 2.7 + t * 2.0) * 0.09, ph * 0.75, cos(i * 1.9) * 0.06)
-			var sc := 0.55 + ph * 1.5
+			var sc := 0.35 + ph * 0.85
 			s.scale = Vector3.ONE * sc
 	# resident: seated on sofa floor 20, shivering, blanket
 	var apt_base := Vector3(6.6, 1.55 + 19 * 0.9 - 0.45, -21.0 + 2.8)
@@ -690,9 +736,9 @@ func apply_time(t: float) -> void:
 			var z := lerpf(-8.5, -17.9, k) if inbound else lerpf(-17.9, -10.5, k)
 			var y := lerpf(2.2, 3.4, k) if inbound else lerpf(3.4, 5.2, k)
 			w.position = Vector3(5.0 + sin(i * 1.7) * 1.6, y, z)
-			var sc := 0.7 + ph * 1.9
+			var sc := 0.45 + ph * 0.85
 			w.scale = Vector3(sc, sc, 1)
-			w.rotation = Vector3(0, 0, 0)
+			w.rotation = Vector3(PI / 2, 0, 0)
 	# lower floors warm pulse, upper stay cold blue
 	var pulse := 1.35 + sin(t * 3.2) * 0.45 if wave_on else 1.4
 	for win in lower_windows:
@@ -702,14 +748,14 @@ func apply_time(t: float) -> void:
 	# door passage x 2.7->4.3 at z=1.3 (opening z 0.7..1.9, clearance);
 	# exterior x>=4.3 then street. Return same door. Never through wall.
 	var keys := [
-		[0.0, Vector3(1.9, 1.75, 2.55), Vector3(-2.2, 1.15, -2.2)],
+		[0.0, Vector3(2.15, 1.80, 2.85), Vector3(-1.9, 1.20, -2.0)],
 		[1.6, Vector3(-0.7, 1.65, 0.9), Vector3(-2.45, 1.2, -2.1)],
-		[2.9, Vector3(0.1, 1.55, 1.15), Vector3(1.25, 1.15, -1.8)],
-		[4.3, Vector3(2.35, 1.5, -0.55), Vector3(1.45, 1.2, -2.45)],
+		[2.9, Vector3(-0.35, 1.60, 1.45), Vector3(1.15, 1.20, -1.8)],
+		[4.3, Vector3(2.55, 1.55, -0.25), Vector3(1.35, 1.25, -2.45)],
 		[6.5, Vector3(0.15, 1.45, 0.55), Vector3(1.35, 1.25, -2.2)],
-		[8.8, Vector3(2.45, 1.35, -0.95), Vector3(1.45, 1.3, -2.5)],
+		[8.8, Vector3(2.60, 1.45, -0.55), Vector3(1.35, 1.30, -2.5)],
 		[10.8, Vector3(0.55, 1.6, 0.35), Vector3(1.3, 1.3, -2.1)],
-		[12.8, Vector3(0.45, 1.55, 0.15), Vector3(1.25, 1.45, -1.55)],
+		[12.8, Vector3(0.15, 1.60, 0.85), Vector3(1.20, 1.35, -1.55)],
 		[14.8, Vector3(-0.55, 1.7, 1.15), Vector3(1.2, 1.4, -1.7)],
 		[16.8, Vector3(0.35, 1.75, 0.75), Vector3(1.7, 1.75, -2.95)],
 		[18.2, Vector3(2.45, 1.65, 1.3), Vector3(4.6, 1.6, 1.3)],
@@ -717,14 +763,14 @@ func apply_time(t: float) -> void:
 		[21.0, Vector3(5.2, 1.9, -4.6), Vector3(5.0, 6.5, -20.5)],
 		[24.0, Vector3(1.8, 2.4, -9.8), Vector3(5.0, 7.5, -20.5)],
 		[27.0, Vector3(5.0, 3.2, -11.5), Vector3(5.4, 13.0, -20.5)],
-		[30.0, Vector3(6.4, 15.6, -13.8), Vector3(6.5, 18.1, -18.0)],
-		[33.5, Vector3(8.6, 17.4, -14.6), Vector3(6.3, 18.0, -18.1)],
+		[30.0, Vector3(6.6, 17.9, -12.8), Vector3(6.45, 18.15, -18.2)],
+		[33.5, Vector3(9.2, 18.5, -14.2), Vector3(6.4, 18.1, -18.2)],
 		[36.0, Vector3(4.6, 6.0, -11.8), Vector3(5.0, 9.0, -20.5)],
 		[37.8, Vector3(4.7, 1.8, -3.6), Vector3(3.4, 1.6, 1.3)],
 		[39.0, Vector3(4.45, 1.7, 1.3), Vector3(1.2, 1.35, -0.6)],
 		[40.2, Vector3(2.35, 1.65, 1.3), Vector3(-0.6, 1.25, -0.9)],
 		[42.2, Vector3(-0.5, 1.6, 1.0), Vector3(-2.4, 1.2, -2.1)],
-		[44.0, Vector3(1.9, 1.75, 2.55), Vector3(-2.2, 1.15, -2.2)],
+		[44.0, Vector3(2.15, 1.80, 2.85), Vector3(-1.9, 1.20, -2.0)],
 	]
 	var pos: Vector3 = keys[-1][1]
 	var look: Vector3 = keys[-1][2]
@@ -738,6 +784,15 @@ func apply_time(t: float) -> void:
 	pos += Vector3(sin(t * 0.55) * 0.045, sin(t * 0.8) * 0.03, cos(t * 0.45) * 0.04)
 	cam.position = pos
 	cam.look_at(look, Vector3.UP)
+	# head turns toward camera (face readable, acting) within neck limits
+	for c in [hero, resident]:
+		var to_cam: Vector3 = pos - c.root.position
+		var want := atan2(to_cam.x, to_cam.z) - c.root.rotation.y
+		while want > PI:
+			want -= TAU
+		while want < -PI:
+			want += TAU
+		c.head.rotation.y = clampf(want, -0.85, 0.85)
 
 func _process(_delta: float) -> void:
 	frame += 1
