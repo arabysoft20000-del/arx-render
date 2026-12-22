@@ -25,13 +25,13 @@ jobs:
           chmod +x "$HOME/bin/google-chrome"
           echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg xvfb libgl1-mesa-dri
       - name: render tideframe lighthouse draft
         working-directory: tideframe
         run: |
           npm install --prefix .runtime --no-save --ignore-scripts --no-audit --no-fund three@0.186.0
-          node scripts/make.mjs doctor --isolated-host
-          node scripts/make.mjs draft --isolated-host
+          xvfb-run -a node scripts/make.mjs doctor --isolated-host
+          xvfb-run -a node scripts/make.mjs draft --isolated-host
           ls -R exports
           MP4=$(find exports -name short.mp4 | head -1)
           echo "MP4=$MP4"
